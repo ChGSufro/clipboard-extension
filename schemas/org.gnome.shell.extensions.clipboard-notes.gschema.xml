@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.clipboard-notes" path="/org/gnome/shell/extensions/clipboard-notes/">
+    <key name="retention-period" type="s">
+      <choices>
+        <choice value="daily"/>
+        <choice value="weekly"/>
+      </choices>
+      <default>'daily'</default>
+      <summary>History retention period</summary>
+      <description>Specifies the retention policy for clipboard history items (daily: 24h, weekly: 7d).</description>
+    </key>
+    <key name="toggle-sidebar-shortcut" type="as">
+      <default>[]</default>
+      <summary>Toggle sidebar keybinding</summary>
+      <description>Keyboard shortcut combination to toggle the visibility of the sidebar panel.</description>
+    </key>
+  </schema>
+</schemalist>

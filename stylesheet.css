@@ -1,0 +1,50 @@
+/* Base stylesheet for clipboard-notes@local GNOME Shell extension */
+
+.clipboard-sidebar-panel {
+    background-color: rgba(30, 30, 30, 0.95);
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: -4px 0 12px rgba(0, 0, 0, 0.4);
+    width: 360px;
+}
+
+.clipboard-sidebar-header {
+    padding: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.clipboard-tab-button {
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-weight: bold;
+    color: #cccccc;
+}
+
+.clipboard-tab-button:checked {
+    background-color: #3584e4;
+    color: #ffffff;
+}
+
+.clipboard-item-card {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    padding: 10px;
+    margin: 6px 12px;
+    border: 1px solid transparent;
+}
+
+.clipboard-item-card:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.clipboard-item-content {
+    font-size: 11pt;
+    color: #eeeeee;
+}
+
+.clipboard-confirm-dialog {
+    background-color: #242424;
+    border-radius: 12px;
+    padding: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
