@@ -1,0 +1,64 @@
+import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
+import St from 'gi://St';
+
+/**
+ * Monitors clipboard selections and captures text contents.
+ * Includes loop-prevention flag to avoid self-capturing internal copies.
+ */
+export class ClipboardMonitor {
+    constructor({ storageManager }) {
+        this._storageManager = storageManager;
+        this._selection = global.display ? global.display.get_selection() : null;
+        this._ownerChangedId = 0;
+        this._ignoreNextChange = false;
+    }
+
+    start() {
+        if (!this._selection) {
+            return;
+        }
+
+        this._ownerChangedId = this._selection.connect('owner-changed', (selection, selectionType) => {
+            if (selectionType !== Meta.SelectionType.SELECTION_CLIPBOARD) {
+                return;
+            }
+
+            if (this._ignoreNextChange) {
+                this._ignoreNextChange = false;
+                return;
+            }
+
+            this._handleClipboardChange();
+        });
+    }
+
+    stop() {
+        if (this._selection && this._ownerChangedId) {
+            this._selection.disconnect(this._ownerChangedId);
+            this._ownerChangedId = 0;
+        }
+    }
+
+    copyText(text) {
+        if (!text) {
+            return;
+        }
+        this._ignoreNextChange = true;
+        const clipboard = St.Clipboard.get_default();
+        clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
+    }
+
+    _handleClipboardChange() {
+        const clipboard = St.Clipboard.get_default();
+        clipboard.get_text(St.ClipboardType.CLIPBOARD, (clip, text) => {
+            if (!text || text.trim().length === 0) {
+                return;
+            }
+
+            if (this._storageManager) {
+                this._storageManager.addHistoryItem(text.trim());
+            }
+        });
+    }
+}
