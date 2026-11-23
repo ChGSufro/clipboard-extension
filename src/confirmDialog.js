@@ -2,9 +2,11 @@ import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
+import { i18n } from './i18n.js';
 
 /**
  * Native confirmation modal dialog for destructive deletion actions.
+ * Integrated with i18n for dehardcoded button labels.
  */
 export const ConfirmDialog = GObject.registerClass(
 class ConfirmDialog extends ModalDialog.ModalDialog {
@@ -13,8 +15,10 @@ class ConfirmDialog extends ModalDialog.ModalDialog {
      * @param {string} options.title - Dialog title
      * @param {string} options.message - Warning message
      * @param {Function} options.onConfirm - Callback invoked on confirmation
+     * @param {string} [options.cancelLabel] - Optional custom cancel label
+     * @param {string} [options.confirmLabel] - Optional custom confirm label
      */
-    constructor({ title, message, onConfirm }) {
+    constructor({ title, message, onConfirm, cancelLabel, confirmLabel }) {
         super({ styleClass: 'clipboard-confirm-dialog' });
 
         this._onConfirm = onConfirm;
@@ -47,7 +51,7 @@ class ConfirmDialog extends ModalDialog.ModalDialog {
         this.setInitialKeyFocus(this);
 
         this.addButton({
-            label: 'Cancel',
+            label: cancelLabel || i18n.t('dialog.cancel'),
             action: () => {
                 this.close();
                 this.destroy();
@@ -56,7 +60,7 @@ class ConfirmDialog extends ModalDialog.ModalDialog {
         });
 
         const deleteButton = this.addButton({
-            label: 'Delete',
+            label: confirmLabel || i18n.t('dialog.delete'),
             action: () => {
                 this.close();
                 if (this._onConfirm) {

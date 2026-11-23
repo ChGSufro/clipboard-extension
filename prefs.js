@@ -2,6 +2,7 @@ import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 import Gdk from 'gi://Gdk';
+import { i18n } from './src/i18n.js';
 
 /**
  * Normalizes user-entered accelerator strings (e.g. 'ctrl+alt+v', 'Super+V')
@@ -36,21 +37,51 @@ export function normalizeAccelerator(str) {
 export default class ClipboardNotesPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
+        i18n.bindSettings(settings);
 
         const page = new Adw.PreferencesPage({
-            title: 'General',
+            title: i18n.t('prefs.page_general'),
             icon_name: 'preferences-other-symbolic',
         });
 
-        // --- Group 1: Retention Policy ---
+        // --- Group 1: Display Language ---
+        const languageGroup = new Adw.PreferencesGroup({
+            title: i18n.t('prefs.group_language_title'),
+            description: i18n.t('prefs.group_language_desc'),
+        });
+
+        const languageRow = new Adw.ComboRow({
+            title: i18n.t('prefs.row_language_title'),
+            model: Gtk.StringList.new([
+                i18n.t('prefs.lang_en'),
+                i18n.t('prefs.lang_es'),
+            ]),
+        });
+
+        const currentLang = settings.get_string('language');
+        languageRow.selected = currentLang === 'es' ? 1 : 0;
+
+        languageRow.connect('notify::selected', () => {
+            const selectedLang = languageRow.selected === 1 ? 'es' : 'en';
+            settings.set_string('language', selectedLang);
+            i18n.setLanguage(selectedLang);
+        });
+
+        languageGroup.add(languageRow);
+        page.add(languageGroup);
+
+        // --- Group 2: History Retention Policy ---
         const retentionGroup = new Adw.PreferencesGroup({
-            title: 'History Retention Policy',
-            description: 'Configure how long clipboard history items are retained before purge.',
+            title: i18n.t('prefs.group_retention_title'),
+            description: i18n.t('prefs.group_retention_desc'),
         });
 
         const retentionRow = new Adw.ComboRow({
-            title: 'Retention Period',
-            model: Gtk.StringList.new(['daily', 'weekly']),
+            title: i18n.t('prefs.row_retention_title'),
+            model: Gtk.StringList.new([
+                i18n.t('prefs.retention_daily'),
+                i18n.t('prefs.retention_weekly'),
+            ]),
         });
 
         const currentRetention = settings.get_string('retention-period');
@@ -64,19 +95,19 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
         retentionGroup.add(retentionRow);
         page.add(retentionGroup);
 
-        // --- Group 2: Keyboard Shortcuts ---
+        // --- Group 3: Keyboard Shortcuts ---
         const shortcutGroup = new Adw.PreferencesGroup({
-            title: 'Keyboard Shortcuts',
-            description: 'Configure global keybinding to toggle the sidebar panel (supports Alt, Ctrl, Super, Tab, Shift).',
+            title: i18n.t('prefs.group_shortcuts_title'),
+            description: i18n.t('prefs.group_shortcuts_desc'),
         });
 
         const shortcutActionRow = new Adw.ActionRow({
-            title: 'Toggle Sidebar Shortcut',
-            subtitle: 'Press keys to record or type in entry below',
+            title: i18n.t('prefs.row_toggle_shortcut_title'),
+            subtitle: i18n.t('prefs.row_toggle_shortcut_desc'),
         });
 
         const shortcutLabel = new Gtk.ShortcutLabel({
-            disabled_text: 'None',
+            disabled_text: i18n.t('prefs.label_shortcut_none'),
             valign: Gtk.Align.CENTER,
         });
 
@@ -85,13 +116,13 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
         shortcutLabel.accelerator = initialShortcut;
 
         const recordBtn = new Gtk.Button({
-            label: 'Record Key',
+            label: i18n.t('prefs.btn_record_key'),
             valign: Gtk.Align.CENTER,
             css_classes: ['suggested-action'],
         });
 
         const clearBtn = new Gtk.Button({
-            label: 'Clear',
+            label: i18n.t('prefs.btn_clear'),
             valign: Gtk.Align.CENTER,
             css_classes: ['destructive-action'],
         });
@@ -103,18 +134,15 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
         keyController.connect('key-pressed', (controller, keyval, keycode, state) => {
             if (!isRecording) return Gdk.EVENT_PROPAGATE;
 
-            // Mask out irrelevant states
             const mask = state & Gtk.accelerator_get_default_mod_mask();
 
-            // Cancel recording on bare Escape
             if (keyval === Gdk.KEY_Escape && mask === 0) {
                 isRecording = false;
-                recordBtn.label = 'Record Key';
+                recordBtn.label = i18n.t('prefs.btn_record_key');
                 recordBtn.css_classes = ['suggested-action'];
                 return Gdk.EVENT_STOP;
             }
 
-            // Ignore pure modifier keys pressed alone
             if (keyval === Gdk.KEY_Control_L || keyval === Gdk.KEY_Control_R ||
                 keyval === Gdk.KEY_Alt_L || keyval === Gdk.KEY_Alt_R ||
                 keyval === Gdk.KEY_Shift_L || keyval === Gdk.KEY_Shift_R ||
@@ -131,7 +159,7 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
             }
 
             isRecording = false;
-            recordBtn.label = 'Record Key';
+            recordBtn.label = i18n.t('prefs.btn_record_key');
             recordBtn.css_classes = ['suggested-action'];
             return Gdk.EVENT_STOP;
         });
@@ -141,11 +169,11 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
         recordBtn.connect('clicked', () => {
             if (isRecording) {
                 isRecording = false;
-                recordBtn.label = 'Record Key';
+                recordBtn.label = i18n.t('prefs.btn_record_key');
                 recordBtn.css_classes = ['suggested-action'];
             } else {
                 isRecording = true;
-                recordBtn.label = 'Press keys... (Esc to cancel)';
+                recordBtn.label = i18n.t('prefs.btn_recording');
                 recordBtn.css_classes = ['accent'];
             }
         });
@@ -156,7 +184,7 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
             manualEntryRow.text = '';
             if (isRecording) {
                 isRecording = false;
-                recordBtn.label = 'Record Key';
+                recordBtn.label = i18n.t('prefs.btn_record_key');
                 recordBtn.css_classes = ['suggested-action'];
             }
         });
@@ -166,9 +194,9 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
         shortcutActionRow.add_suffix(clearBtn);
         shortcutGroup.add(shortcutActionRow);
 
-        // Advanced Manual Entry with auto-normalization (supports 'Ctrl+Alt+V', '<Super>v', etc.)
+        // Advanced Manual Entry with auto-normalization
         const manualEntryRow = new Adw.EntryRow({
-            title: 'Manual Accelerator String',
+            title: i18n.t('prefs.row_manual_entry_title'),
             text: initialShortcut,
             show_apply_button: true,
         });
@@ -186,7 +214,7 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
                 shortcutLabel.accelerator = normalized;
                 manualEntryRow.text = normalized;
             } else {
-                manualEntryRow.text = 'Invalid shortcut syntax';
+                manualEntryRow.text = i18n.t('prefs.error_invalid_shortcut');
             }
         };
 

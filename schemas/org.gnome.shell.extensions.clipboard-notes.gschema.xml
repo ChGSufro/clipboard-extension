@@ -15,5 +15,14 @@
       <summary>Toggle sidebar keybinding</summary>
       <description>Keyboard shortcut combination to toggle the visibility of the sidebar panel.</description>
     </key>
+    <key name="language" type="s">
+      <choices>
+        <choice value="en"/>
+        <choice value="es"/>
+      </choices>
+      <default>'en'</default>
+      <summary>Extension display language</summary>
+      <description>Display language for the user interface ('en' for English, 'es' for Spanish).</description>
+    </key>
   </schema>
 </schemalist>
