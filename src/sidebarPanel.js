@@ -1,5 +1,7 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { ConfirmDialog } from './confirmDialog.js';
 
@@ -57,6 +59,7 @@ export class SidebarPanel {
         this._editingNoteId = null;
         this._showNoteForm = false;
         this._showFolderForm = false;
+        this._expandedIds = new Set();
         this._buildUi();
     }
 
@@ -89,6 +92,37 @@ export class SidebarPanel {
             this._container.destroy();
             this._container = null;
         }
+    }
+
+    _triggerCopyFeedback(card, text, labelWidget) {
+        this._clipboardMonitor.copyText(text);
+
+        if (card) {
+            card.add_style_class_name('clipboard-card-copied');
+        }
+
+        let originalLabelText = null;
+        if (labelWidget && typeof labelWidget.get_text === 'function') {
+            originalLabelText = labelWidget.get_text();
+            labelWidget.set_text('✓ Copied to clipboard!');
+        }
+
+        if (Main?.osdWindowManager?.show) {
+            try {
+                const icon = Gio.ThemedIcon.new('edit-paste-symbolic');
+                Main.osdWindowManager.show(-1, icon, 'Copied to clipboard', null);
+            } catch (_) {}
+        }
+
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
+            if (card) {
+                card.remove_style_class_name('clipboard-card-copied');
+            }
+            if (labelWidget && originalLabelText !== null) {
+                labelWidget.set_text(originalLabelText);
+            }
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _buildUi() {
@@ -140,10 +174,11 @@ export class SidebarPanel {
             if (txt) { this._storageManager.addHistoryItem(txt); entry.set_text(''); this._refreshContent(); }
         });
         clearBtn.connect('clicked', () => {
-            new ConfirmDialog({
+            const dlg = new ConfirmDialog({
                 title: 'Clear History', message: 'Delete all clipboard history records?',
                 onConfirm: () => { this._storageManager.clearHistory(); this._refreshContent(); },
-            }).open();
+            });
+            dlg.open();
         });
         row.add_child(entry); row.add_child(addBtn); row.add_child(clearBtn);
         this._itemsBox.add_child(row);
@@ -153,19 +188,51 @@ export class SidebarPanel {
             this._itemsBox.add_child(new St.Label({ text: 'No history items', style_class: 'clipboard-empty-label' }));
             return;
         }
+
         for (const item of items) {
-            const card = new St.BoxLayout({ style_class: 'clipboard-item-card', vertical: false, reactive: true });
+            const isLong = item.content.includes('\n') || item.content.length > 150;
+            const isExpanded = this._expandedIds.has(item.id);
+
+            const card = new St.BoxLayout({ style_class: 'clipboard-item-card', vertical: true, reactive: true });
+            const topRow = new St.BoxLayout({ vertical: false });
+
             const click = new St.Button({ style_class: 'clipboard-card-click-area', x_expand: true, can_focus: true });
-            click.set_child(new St.Label({ text: truncateText(item.content, 3, 200), style_class: 'clipboard-item-content' }));
-            click.connect('clicked', () => this._clipboardMonitor.copyText(item.content));
+            const label = new St.Label({
+                text: isExpanded ? item.content : truncateText(item.content, 3, 200),
+                style_class: isExpanded ? 'clipboard-item-content-expanded' : 'clipboard-item-content',
+            });
+            if (label.clutter_text) {
+                label.clutter_text.line_wrap = true;
+            }
+            click.set_child(label);
+            click.connect('clicked', () => this._triggerCopyFeedback(card, item.content, label));
+            topRow.add_child(click);
+
+            if (isLong) {
+                const expandBtn = new St.Button({
+                    label: isExpanded ? '▲' : '▼',
+                    style_class: 'clipboard-expand-btn',
+                    can_focus: true,
+                });
+                expandBtn.connect('clicked', () => {
+                    if (isExpanded) this._expandedIds.delete(item.id);
+                    else this._expandedIds.add(item.id);
+                    this._refreshContent();
+                });
+                topRow.add_child(expandBtn);
+            }
+
             const del = new St.Button({ label: '✕', style_class: 'clipboard-item-delete-btn', can_focus: true });
             del.connect('clicked', () => {
-                new ConfirmDialog({
+                const dlg = new ConfirmDialog({
                     title: 'Delete History Item', message: 'Delete this record?',
                     onConfirm: () => { this._storageManager.deleteHistoryItem(item.id); this._refreshContent(); },
-                }).open();
+                });
+                dlg.open();
             });
-            card.add_child(click); card.add_child(del);
+            topRow.add_child(del);
+
+            card.add_child(topRow);
             this._itemsBox.add_child(card);
         }
     }
@@ -191,10 +258,11 @@ export class SidebarPanel {
         if (this._selectedFolderId && this._selectedFolderId !== 'all') {
             const delF = new St.Button({ label: 'Del Folder', style_class: 'clipboard-del-folder-btn', can_focus: true });
             delF.connect('clicked', () => {
-                new ConfirmDialog({
+                const dlg = new ConfirmDialog({
                     title: 'Delete Folder', message: 'Delete folder and orphan notes?',
                     onConfirm: () => { this._storageManager.deleteFolder(this._selectedFolderId, 'orphan'); this._selectedFolderId = 'all'; this._refreshContent(); },
-                }).open();
+                });
+                dlg.open();
             });
             bar.add_child(delF);
         }
@@ -230,7 +298,14 @@ export class SidebarPanel {
     _renderNoteForm(note = null) {
         const box = new St.BoxLayout({ style_class: 'clipboard-note-form-box', vertical: true });
         const t = new St.Entry({ hint_text: 'Title...', text: note?.title || '', style_class: 'clipboard-form-entry', can_focus: true });
-        const c = new St.Entry({ hint_text: 'Content...', text: note?.content || '', style_class: 'clipboard-form-entry', can_focus: true });
+
+        // Multiline support for note content blocks
+        const c = new St.Entry({ hint_text: 'Content (multiline supported)...', text: note?.content || '', style_class: 'clipboard-form-entry-multiline', can_focus: true });
+        if (c.clutter_text) {
+            c.clutter_text.single_line_mode = false;
+            c.clutter_text.line_wrap = true;
+        }
+
         const err = new St.Label({ text: '', style_class: 'clipboard-error-label', visible: false });
         const row = new St.BoxLayout({ vertical: false, style_class: 'clipboard-form-btn-row' });
         const save = new St.Button({ label: note ? 'Update' : 'Create', style_class: 'clipboard-add-button', can_focus: true, x_expand: true });
@@ -265,23 +340,49 @@ export class SidebarPanel {
     }
 
     _renderNoteCard(note) {
+        const isLong = note.content.includes('\n') || note.content.length > 150;
+        const isExpanded = this._expandedIds.has(note.id);
+
         const card = new St.BoxLayout({ style_class: 'clipboard-note-card', vertical: true, reactive: true });
         const top = new St.BoxLayout({ vertical: false });
         top.add_child(new St.Label({ text: note.title || 'Untitled', style_class: 'clipboard-note-title', x_expand: true }));
+
+        if (isLong) {
+            const expandBtn = new St.Button({
+                label: isExpanded ? '▲' : '▼',
+                style_class: 'clipboard-expand-btn',
+                can_focus: true,
+            });
+            expandBtn.connect('clicked', () => {
+                if (isExpanded) this._expandedIds.delete(note.id);
+                else this._expandedIds.add(note.id);
+                this._refreshContent();
+            });
+            top.add_child(expandBtn);
+        }
+
         const edit = new St.Button({ label: '✎', style_class: 'clipboard-sm-icon-btn', can_focus: true });
         edit.connect('clicked', () => { this._editingNoteId = note.id; this._refreshContent(); });
         const del = new St.Button({ label: '✕', style_class: 'clipboard-sm-icon-btn', can_focus: true });
         del.connect('clicked', () => {
-            new ConfirmDialog({
+            const dlg = new ConfirmDialog({
                 title: 'Delete Note', message: 'Delete this note permanently?',
                 onConfirm: () => { this._storageManager.deleteNote(note.id); this._refreshContent(); },
-            }).open();
+            });
+            dlg.open();
         });
         top.add_child(edit); top.add_child(del); card.add_child(top);
 
         const click = new St.Button({ style_class: 'clipboard-card-click-area', can_focus: true });
-        click.set_child(new St.Label({ text: truncateText(note.content, 3, 200), style_class: 'clipboard-item-content' }));
-        click.connect('clicked', () => this._clipboardMonitor.copyText(note.content));
+        const label = new St.Label({
+            text: isExpanded ? note.content : truncateText(note.content, 3, 200),
+            style_class: isExpanded ? 'clipboard-item-content-expanded' : 'clipboard-item-content',
+        });
+        if (label.clutter_text) {
+            label.clutter_text.line_wrap = true;
+        }
+        click.set_child(label);
+        click.connect('clicked', () => this._triggerCopyFeedback(card, note.content, label));
         card.add_child(click);
         this._itemsBox.add_child(card);
     }
