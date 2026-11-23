@@ -87,6 +87,8 @@ flowchart TD
 - **Integridad Referencial Estricta:** Las notas solo pueden pertenecer a una carpeta existente o a la raíz (`folderId: null`). Al eliminar una carpeta, se puede optar por preservar las notas convirtiéndolas en huérfanas (`orphan`) o eliminarlas en cascada (`cascade`).
 - **Deduplicación Intra-Carpeta:** Se prohíbe tener dos notas con contenido idéntico en la misma carpeta (`DUPLICATE_NOTE_IN_FOLDER`), permitiendo notas con el mismo contenido en carpetas diferentes.
 - **Filtrado Estricto de Tipos MIME:** Se rechaza de forma determinista cualquier contenido que provenga de listas de URIs (`text/uri-list`), binarios o imágenes, procesando exclusivamente cadenas de texto plano UTF-8.
+- **Sincronización Reactiva de Retención:** La extensión escucha cambios en GSettings (`changed::retention-period`) sincronizando inmediatamente la política en `StorageManager` y ajustando la cadencia de purga periódica sin requerir reinicio de sesión.
+- **Gestión Estricta del Ciclo de Vida y Destrucción de Modales:** Todo diálogo de confirmación (`ConfirmDialog`) invoca explícitamente `this.destroy()` tras `this.close()`, liberando recursos de Clutter y evitando fugas de memoria o retención de eventos modales.
 
 ---
 
