@@ -11,7 +11,7 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
             icon_name: 'preferences-other-symbolic',
         });
 
-        const generalGroup = new Adw.PreferencesGroup({
+        const retentionGroup = new Adw.PreferencesGroup({
             title: 'History Retention Policy',
             description: 'Configure how long clipboard history items are retained before purge.',
         });
@@ -29,8 +29,37 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
             settings.set_string('retention-period', selectedVal);
         });
 
-        generalGroup.add(retentionRow);
-        page.add(generalGroup);
+        retentionGroup.add(retentionRow);
+        page.add(retentionGroup);
+
+        const shortcutGroup = new Adw.PreferencesGroup({
+            title: 'Keyboard Shortcuts',
+            description: 'Configure keyboard shortcuts to toggle the sidebar panel.',
+        });
+
+        const shortcutRow = new Adw.EntryRow({
+            title: 'Toggle Sidebar Shortcut',
+            show_apply_button: true,
+        });
+
+        const currentShortcuts = settings.get_strv('toggle-sidebar-shortcut');
+        shortcutRow.text = currentShortcuts.length > 0 ? currentShortcuts[0] : '';
+
+        const updateShortcut = () => {
+            const val = shortcutRow.text ? shortcutRow.text.trim() : '';
+            if (val.length > 0) {
+                settings.set_strv('toggle-sidebar-shortcut', [val]);
+            } else {
+                settings.set_strv('toggle-sidebar-shortcut', []);
+            }
+        };
+
+        shortcutRow.connect('apply', updateShortcut);
+        shortcutRow.connect('entry-activated', updateShortcut);
+
+        shortcutGroup.add(shortcutRow);
+        page.add(shortcutGroup);
+
         window.add(page);
     }
 }
