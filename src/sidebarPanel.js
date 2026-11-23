@@ -4,47 +4,11 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { ConfirmDialog } from './confirmDialog.js';
+import { i18n } from './i18n.js';
+import { filterHistoryItems, filterNotes, truncateText, isAcceptableMimeType } from './utils.js';
 
-export function filterHistoryItems(items, query) {
-    if (!Array.isArray(items)) return [];
-    if (!query || typeof query !== 'string' || query.trim().length === 0) return [...items];
-    const q = query.trim().toLowerCase();
-    return items.filter(i => i && typeof i.content === 'string' && i.content.toLowerCase().includes(q));
-}
+export { filterHistoryItems, filterNotes, truncateText, isAcceptableMimeType };
 export const filterHistory = filterHistoryItems;
-
-export function filterNotes(notes, query, folderId) {
-    if (!Array.isArray(notes)) return [];
-    let filtered = notes;
-    if (folderId !== 'all' && folderId !== undefined) {
-        filtered = filtered.filter(n => folderId === null ? (n.folderId === null || n.folderId === undefined) : n.folderId === folderId);
-    }
-    if (query && typeof query === 'string' && query.trim().length > 0) {
-        const q = query.trim().toLowerCase();
-        filtered = filtered.filter(n => (n.title?.toLowerCase().includes(q)) || (n.content?.toLowerCase().includes(q)));
-    }
-    return filtered;
-}
-
-export function truncateText(text, maxLines = 3, maxChars = 200) {
-    if (!text || typeof text !== 'string') return '';
-    const lines = text.split(/\r?\n/);
-    const selected = lines.length > maxLines ? lines.slice(0, maxLines) : lines;
-    let res = selected.join('\n');
-    const isTruncated = lines.length > maxLines || res.length > maxChars;
-    if (res.length > maxChars) res = res.slice(0, maxChars);
-    return isTruncated ? `${res}...` : res;
-}
-
-export function isAcceptableMimeType(mimetypes) {
-    if (!Array.isArray(mimetypes) || mimetypes.length === 0) return false;
-    for (const m of mimetypes) {
-        if (typeof m !== 'string') continue;
-        const l = m.toLowerCase();
-        if (l.includes('text/uri-list') || l.startsWith('image/') || l.includes('application/octet-stream')) return false;
-    }
-    return mimetypes.some(m => typeof m === 'string' && (m.toLowerCase().includes('text/plain') || m.toLowerCase().includes('utf8_string') || m.toLowerCase() === 'string'));
-}
 
 export class SidebarPanel {
     constructor({ extension, settings, storageManager, clipboardMonitor }) {
@@ -55,11 +19,22 @@ export class SidebarPanel {
         this._isVisible = false;
         this._currentTab = 'history';
         this._selectedFolderId = 'all';
+        this._folderDropdownOpen = false;
         this._searchQuery = '';
         this._editingNoteId = null;
         this._showNoteForm = false;
         this._showFolderForm = false;
         this._expandedIds = new Set();
+        this._activeTimeouts = new Set();
+
+        // Bind i18n to settings and register reactivity listener
+        i18n.bindSettings(this._settings);
+        this._onLanguageChanged = () => {
+            this._updateStaticLabels();
+            this._refreshContent();
+        };
+        i18n.addListener(this._onLanguageChanged);
+
         this._buildUi();
     }
 
@@ -88,6 +63,16 @@ export class SidebarPanel {
     }
 
     destroy() {
+        if (this._onLanguageChanged) {
+            i18n.removeListener(this._onLanguageChanged);
+            this._onLanguageChanged = null;
+        }
+
+        for (const tid of this._activeTimeouts) {
+            GLib.Source.remove(tid);
+        }
+        this._activeTimeouts.clear();
+
         if (this._container) {
             this._container.destroy();
             this._container = null;
@@ -97,61 +82,134 @@ export class SidebarPanel {
     _triggerCopyFeedback(card, text, labelWidget) {
         this._clipboardMonitor.copyText(text);
 
-        if (card) {
+        if (card && typeof card.add_style_class_name === 'function') {
             card.add_style_class_name('clipboard-card-copied');
         }
 
         let originalLabelText = null;
         if (labelWidget && typeof labelWidget.get_text === 'function') {
             originalLabelText = labelWidget.get_text();
-            labelWidget.set_text('✓ Copied to clipboard!');
+            labelWidget.set_text(i18n.t('history.copied_label'));
         }
 
         if (Main?.osdWindowManager?.show) {
             try {
                 const icon = Gio.ThemedIcon.new('edit-paste-symbolic');
-                Main.osdWindowManager.show(-1, icon, 'Copied to clipboard', null);
+                Main.osdWindowManager.show(-1, icon, i18n.t('history.copied_feedback'), null);
             } catch (_) {}
         }
 
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
-            if (card) {
-                card.remove_style_class_name('clipboard-card-copied');
-            }
-            if (labelWidget && originalLabelText !== null) {
-                labelWidget.set_text(originalLabelText);
-            }
+        const timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
+            this._activeTimeouts.delete(timeoutId);
+            try {
+                if (card && typeof card.remove_style_class_name === 'function' && card.get_parent?.()) {
+                    card.remove_style_class_name('clipboard-card-copied');
+                }
+                if (labelWidget && originalLabelText !== null && labelWidget.get_parent?.()) {
+                    labelWidget.set_text(originalLabelText);
+                }
+            } catch (_) {}
             return GLib.SOURCE_REMOVE;
         });
+        this._activeTimeouts.add(timeoutId);
+    }
+
+    _updateStaticLabels() {
+        if (this._titleLbl) {
+            this._titleLbl.text = i18n.t('app.title');
+        }
+        if (this._searchEntry) {
+            this._searchEntry.hint_text = i18n.t('app.search_placeholder');
+        }
+        if (this._histBtn) {
+            this._histBtn.label = i18n.t('app.tab_history');
+        }
+        if (this._notesBtn) {
+            this._notesBtn.label = i18n.t('app.tab_notes');
+        }
     }
 
     _buildUi() {
-        this._container = new St.BoxLayout({ style_class: 'clipboard-sidebar-panel', vertical: true, reactive: true, visible: false });
+        this._container = new St.BoxLayout({
+            style_class: 'clipboard-sidebar-panel',
+            vertical: true,
+            reactive: true,
+            visible: false,
+        });
 
-        const headerBox = new St.BoxLayout({ style_class: 'clipboard-sidebar-header', vertical: false });
-        const titleLbl = new St.Label({ text: 'Clipboard & Notes', style_class: 'clipboard-title-label', x_expand: true });
-        const closeBtn = new St.Button({ label: '✕', style_class: 'clipboard-close-button', can_focus: true });
+        const headerBox = new St.BoxLayout({
+            style_class: 'clipboard-sidebar-header',
+            vertical: false,
+        });
+        this._titleLbl = new St.Label({
+            text: i18n.t('app.title'),
+            style_class: 'clipboard-title-label',
+            x_expand: true,
+        });
+        const closeBtn = new St.Button({
+            label: '✕',
+            style_class: 'clipboard-close-button',
+            can_focus: true,
+        });
         closeBtn.connect('clicked', () => this.hide());
-        headerBox.add_child(titleLbl); headerBox.add_child(closeBtn);
+        headerBox.add_child(this._titleLbl);
+        headerBox.add_child(closeBtn);
         this._container.add_child(headerBox);
 
-        this._searchEntry = new St.Entry({ hint_text: 'Search...', style_class: 'clipboard-search-entry', can_focus: true });
+        this._searchEntry = new St.Entry({
+            hint_text: i18n.t('app.search_placeholder'),
+            style_class: 'clipboard-search-entry',
+            can_focus: true,
+        });
         this._searchEntry.connect('notify::text', () => {
             this._searchQuery = this._searchEntry.get_text() || '';
             this._refreshContent();
         });
         this._container.add_child(this._searchEntry);
 
-        const tabsBox = new St.BoxLayout({ style_class: 'clipboard-tabs-box', vertical: false });
-        this._histBtn = new St.Button({ label: 'History', style_class: 'clipboard-tab-button', can_focus: true, checked: true });
-        this._notesBtn = new St.Button({ label: 'Notes', style_class: 'clipboard-tab-button', can_focus: true, checked: false });
-        this._histBtn.connect('clicked', () => { this._currentTab = 'history'; this._histBtn.checked = true; this._notesBtn.checked = false; this._refreshContent(); });
-        this._notesBtn.connect('clicked', () => { this._currentTab = 'notes'; this._notesBtn.checked = true; this._histBtn.checked = false; this._refreshContent(); });
-        tabsBox.add_child(this._histBtn); tabsBox.add_child(this._notesBtn);
+        const tabsBox = new St.BoxLayout({
+            style_class: 'clipboard-tabs-box',
+            vertical: false,
+        });
+        this._histBtn = new St.Button({
+            label: i18n.t('app.tab_history'),
+            style_class: 'clipboard-tab-button',
+            can_focus: true,
+            checked: true,
+        });
+        this._notesBtn = new St.Button({
+            label: i18n.t('app.tab_notes'),
+            style_class: 'clipboard-tab-button',
+            can_focus: true,
+            checked: false,
+        });
+
+        this._histBtn.connect('clicked', () => {
+            this._currentTab = 'history';
+            this._histBtn.checked = true;
+            this._notesBtn.checked = false;
+            this._refreshContent();
+        });
+        this._notesBtn.connect('clicked', () => {
+            this._currentTab = 'notes';
+            this._notesBtn.checked = true;
+            this._histBtn.checked = false;
+            this._refreshContent();
+        });
+
+        tabsBox.add_child(this._histBtn);
+        tabsBox.add_child(this._notesBtn);
         this._container.add_child(tabsBox);
 
-        this._scrollArea = new St.ScrollView({ hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, y_expand: true });
-        this._itemsBox = new St.BoxLayout({ vertical: true, style_class: 'clipboard-content-box' });
+        this._scrollArea = new St.ScrollView({
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            y_expand: true,
+        });
+        this._itemsBox = new St.BoxLayout({
+            vertical: true,
+            style_class: 'clipboard-content-box',
+        });
         this._scrollArea.add_child(this._itemsBox);
         this._container.add_child(this._scrollArea);
         Main.layoutManager.uiGroup.add_child(this._container);
@@ -159,33 +217,62 @@ export class SidebarPanel {
 
     _refreshContent() {
         this._itemsBox.destroy_all_children();
-        if (this._currentTab === 'history') this._renderHistoryTab();
-        else this._renderNotesTab();
+        if (this._currentTab === 'history') {
+            this._renderHistoryTab();
+        } else {
+            this._renderNotesTab();
+        }
     }
 
     _renderHistoryTab() {
         const row = new St.BoxLayout({ style_class: 'clipboard-action-row', vertical: false });
-        const entry = new St.Entry({ hint_text: 'New clip...', style_class: 'clipboard-manual-entry', can_focus: true, x_expand: true });
-        const addBtn = new St.Button({ label: 'Add', style_class: 'clipboard-add-button', can_focus: true });
-        const clearBtn = new St.Button({ label: 'Clear', style_class: 'clipboard-clear-button', can_focus: true });
+        const entry = new St.Entry({
+            hint_text: i18n.t('history.new_clip_placeholder'),
+            style_class: 'clipboard-manual-entry',
+            can_focus: true,
+            x_expand: true,
+        });
+        const addBtn = new St.Button({
+            label: i18n.t('history.add_btn'),
+            style_class: 'clipboard-add-button',
+            can_focus: true,
+        });
+        const clearBtn = new St.Button({
+            label: i18n.t('history.clear_btn'),
+            style_class: 'clipboard-clear-button',
+            can_focus: true,
+        });
 
         addBtn.connect('clicked', () => {
             const txt = entry.get_text()?.trim();
-            if (txt) { this._storageManager.addHistoryItem(txt); entry.set_text(''); this._refreshContent(); }
+            if (txt) {
+                this._storageManager.addHistoryItem(txt);
+                entry.set_text('');
+                this._refreshContent();
+            }
         });
         clearBtn.connect('clicked', () => {
             const dlg = new ConfirmDialog({
-                title: 'Clear History', message: 'Delete all clipboard history records?',
-                onConfirm: () => { this._storageManager.clearHistory(); this._refreshContent(); },
+                title: i18n.t('history.clear_dialog_title'),
+                message: i18n.t('history.clear_dialog_message'),
+                onConfirm: () => {
+                    this._storageManager.clearHistory();
+                    this._refreshContent();
+                },
             });
             dlg.open();
         });
-        row.add_child(entry); row.add_child(addBtn); row.add_child(clearBtn);
+        row.add_child(entry);
+        row.add_child(addBtn);
+        row.add_child(clearBtn);
         this._itemsBox.add_child(row);
 
         const items = filterHistoryItems(this._storageManager.getHistory(), this._searchQuery);
         if (items.length === 0) {
-            this._itemsBox.add_child(new St.Label({ text: 'No history items', style_class: 'clipboard-empty-label' }));
+            this._itemsBox.add_child(new St.Label({
+                text: i18n.t('history.empty'),
+                style_class: 'clipboard-empty-label',
+            }));
             return;
         }
 
@@ -193,16 +280,25 @@ export class SidebarPanel {
             const isLong = item.content.includes('\n') || item.content.length > 150;
             const isExpanded = this._expandedIds.has(item.id);
 
-            const card = new St.BoxLayout({ style_class: 'clipboard-item-card', vertical: true, reactive: true });
+            const card = new St.BoxLayout({
+                style_class: 'clipboard-item-card',
+                vertical: true,
+                reactive: true,
+            });
             const topRow = new St.BoxLayout({ vertical: false });
 
-            const click = new St.Button({ style_class: 'clipboard-card-click-area', x_expand: true, can_focus: true });
+            const click = new St.Button({
+                style_class: 'clipboard-card-click-area',
+                x_expand: true,
+                can_focus: true,
+            });
             const label = new St.Label({
                 text: isExpanded ? item.content : truncateText(item.content, 3, 200),
                 style_class: isExpanded ? 'clipboard-item-content-expanded' : 'clipboard-item-content',
             });
-            if (label.clutter_text) {
-                label.clutter_text.line_wrap = true;
+            const clText = typeof label.get_clutter_text === 'function' ? label.get_clutter_text() : label.clutter_text;
+            if (clText) {
+                clText.line_wrap = true;
             }
             click.set_child(label);
             click.connect('clicked', () => this._triggerCopyFeedback(card, item.content, label));
@@ -222,11 +318,19 @@ export class SidebarPanel {
                 topRow.add_child(expandBtn);
             }
 
-            const del = new St.Button({ label: '✕', style_class: 'clipboard-item-delete-btn', can_focus: true });
+            const del = new St.Button({
+                label: '✕',
+                style_class: 'clipboard-item-delete-btn',
+                can_focus: true,
+            });
             del.connect('clicked', () => {
                 const dlg = new ConfirmDialog({
-                    title: 'Delete History Item', message: 'Delete this record?',
-                    onConfirm: () => { this._storageManager.deleteHistoryItem(item.id); this._refreshContent(); },
+                    title: i18n.t('history.delete_dialog_title'),
+                    message: i18n.t('history.delete_dialog_message'),
+                    onConfirm: () => {
+                        this._storageManager.deleteHistoryItem(item.id);
+                        this._refreshContent();
+                    },
                 });
                 dlg.open();
             });
