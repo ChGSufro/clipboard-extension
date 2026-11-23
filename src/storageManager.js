@@ -160,6 +160,184 @@ export class StorageManager {
         return purgedCount;
     }
 
+    // --- Folder Operations ---
+
+    getFolders() {
+        return this._notesData.folders;
+    }
+
+    getFolderById(id) {
+        return this._notesData.folders.find(folder => folder.id === id) || null;
+    }
+
+    createFolder(name) {
+        if (typeof name !== 'string' || name.trim().length === 0) {
+            throw new Error('Folder name cannot be empty');
+        }
+
+        const trimmedName = name.trim();
+        const existing = this._notesData.folders.find(f => f.name === trimmedName);
+        if (existing) {
+            throw new Error('DUPLICATE_FOLDER_NAME');
+        }
+
+        const newFolder = {
+            id: GLib.uuid_string_random(),
+            name: trimmedName,
+        };
+        this._notesData.folders.push(newFolder);
+        this._saveNotes();
+        return newFolder;
+    }
+
+    updateFolder(id, newName) {
+        if (typeof newName !== 'string' || newName.trim().length === 0) {
+            throw new Error('Folder name cannot be empty');
+        }
+
+        const folder = this.getFolderById(id);
+        if (!folder) {
+            return null;
+        }
+
+        const trimmedName = newName.trim();
+        const collision = this._notesData.folders.find(f => f.id !== id && f.name === trimmedName);
+        if (collision) {
+            throw new Error('DUPLICATE_FOLDER_NAME');
+        }
+
+        folder.name = trimmedName;
+        this._saveNotes();
+        return folder;
+    }
+
+    deleteFolder(id, cascadeAction = 'orphan') {
+        const folderIndex = this._notesData.folders.findIndex(f => f.id === id);
+        if (folderIndex === -1) {
+            return false;
+        }
+
+        this._notesData.folders.splice(folderIndex, 1);
+
+        if (cascadeAction === 'cascade') {
+            this._notesData.notes = this._notesData.notes.filter(note => note.folderId !== id);
+        } else {
+            for (const note of this._notesData.notes) {
+                if (note.folderId === id) {
+                    note.folderId = null;
+                }
+            }
+        }
+
+        this._saveNotes();
+        return true;
+    }
+
+    // --- Note Operations ---
+
+    getNotes(folderId = undefined) {
+        if (folderId === undefined) {
+            return this._notesData.notes;
+        }
+        if (folderId === null) {
+            return this._notesData.notes.filter(note => note.folderId === null);
+        }
+        return this._notesData.notes.filter(note => note.folderId === folderId);
+    }
+
+    getNoteById(id) {
+        return this._notesData.notes.find(note => note.id === id) || null;
+    }
+
+    addNote({ folderId = null, title = '', content }) {
+        if (typeof content !== 'string' || content.trim().length === 0) {
+            throw new Error('Note content cannot be empty');
+        }
+
+        const trimmedContent = content.trim();
+        const trimmedTitle = (typeof title === 'string' ? title : '').trim();
+
+        if (folderId !== null) {
+            const folderExists = this._notesData.folders.some(f => f.id === folderId);
+            if (!folderExists) {
+                throw new Error('FOLDER_NOT_FOUND');
+            }
+        }
+
+        const duplicate = this._notesData.notes.some(
+            note => note.folderId === folderId && note.content === trimmedContent
+        );
+        if (duplicate) {
+            throw new Error('DUPLICATE_NOTE_IN_FOLDER');
+        }
+
+        const now = new Date().toISOString();
+        const newNote = {
+            id: GLib.uuid_string_random(),
+            folderId,
+            title: trimmedTitle,
+            content: trimmedContent,
+            createdAt: now,
+            updatedAt: now,
+        };
+
+        this._notesData.notes.unshift(newNote);
+        this._saveNotes();
+        return newNote;
+    }
+
+    updateNote(id, { folderId, title, content } = {}) {
+        const note = this.getNoteById(id);
+        if (!note) {
+            return null;
+        }
+
+        const targetFolderId = folderId !== undefined ? folderId : note.folderId;
+        const targetTitle = title !== undefined ? (typeof title === 'string' ? title.trim() : '') : note.title;
+        const targetContent = content !== undefined ? content.trim() : note.content;
+
+        if (targetContent.length === 0) {
+            throw new Error('Note content cannot be empty');
+        }
+
+        if (targetFolderId !== null) {
+            const folderExists = this._notesData.folders.some(f => f.id === targetFolderId);
+            if (!folderExists) {
+                throw new Error('FOLDER_NOT_FOUND');
+            }
+        }
+
+        const duplicate = this._notesData.notes.some(
+            other => other.id !== id && other.folderId === targetFolderId && other.content === targetContent
+        );
+        if (duplicate) {
+            throw new Error('DUPLICATE_NOTE_IN_FOLDER');
+        }
+
+        note.folderId = targetFolderId;
+        note.title = targetTitle;
+        note.content = targetContent;
+        note.updatedAt = new Date().toISOString();
+
+        this._saveNotes();
+        return note;
+    }
+
+    deleteNote(id) {
+        const beforeCount = this._notesData.notes.length;
+        this._notesData.notes = this._notesData.notes.filter(note => note.id !== id);
+        if (this._notesData.notes.length !== beforeCount) {
+            this._saveNotes();
+            return true;
+        }
+        return false;
+    }
+
+    clearNotes() {
+        this._notesData.notes = [];
+        this._saveNotes();
+    }
+
     _ensureDirectories() {
         const dir = Gio.File.new_for_path(this._basePath);
         if (!dir.query_exists(null)) {
