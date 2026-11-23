@@ -4,10 +4,10 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { ConfirmDialog } from './confirmDialog.js';
 import { i18n } from './i18n.js';
-import { filterHistoryItems, filterNotes, truncateText, isAcceptableMimeType } from './utils.js';
+import { filterHistoryItems, filterNotes, truncateText, isAcceptableMimeType, deriveNoteTitleFromContent } from './utils.js';
 import { NotesView } from './notesView.js';
 
-export { filterHistoryItems, filterNotes, truncateText, isAcceptableMimeType };
+export { filterHistoryItems, filterNotes, truncateText, isAcceptableMimeType, deriveNoteTitleFromContent };
 export const filterHistory = filterHistoryItems;
 
 export class SidebarPanel {
@@ -309,6 +309,14 @@ export class SidebarPanel {
             topRow.add_child(expandBtn);
         }
 
+        const noteBtn = new St.Button({
+            label: i18n.t('history.save_as_note_btn'),
+            style_class: 'clipboard-history-note-btn',
+            can_focus: true,
+        });
+        noteBtn.connect('clicked', () => this._saveHistoryItemAsNote(item, noteBtn));
+        topRow.add_child(noteBtn);
+
         const del = new St.Button({
             label: '✕',
             style_class: 'clipboard-item-delete-btn',
@@ -328,6 +336,39 @@ export class SidebarPanel {
 
         card.add_child(topRow);
         return card;
+    }
+
+    _saveHistoryItemAsNote(item, btn) {
+        const content = item?.content || '';
+        const title = deriveNoteTitleFromContent(content);
+        try {
+            this._storageManager.addNote({ folderId: null, title, content });
+            if (btn) {
+                const orig = btn.label;
+                btn.label = '✓';
+                const tid = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+                    this._activeTimeouts.delete(tid);
+                    if (btn.get_parent?.()) btn.label = orig;
+                    return GLib.SOURCE_REMOVE;
+                });
+                this._activeTimeouts.add(tid);
+            }
+            if (Main?.osdWindowManager?.show) {
+                try {
+                    const icon = Gio.ThemedIcon.new('document-new-symbolic');
+                    Main.osdWindowManager.show(-1, icon, i18n.t('history.saved_as_note_osd'), null);
+                } catch (_) {}
+            }
+        } catch (err) {
+            if (err.message === 'DUPLICATE_NOTE_IN_FOLDER') {
+                if (Main?.osdWindowManager?.show) {
+                    try {
+                        const icon = Gio.ThemedIcon.new('dialog-information-symbolic');
+                        Main.osdWindowManager.show(-1, icon, i18n.t('history.note_already_exists_osd'), null);
+                    } catch (_) {}
+                }
+            }
+        }
     }
 
     _renderHistoryTab() {

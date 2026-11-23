@@ -22,6 +22,10 @@ export const TRANSLATIONS = {
         'history.delete_dialog_message': 'Delete this record?',
         'history.copied_feedback': 'Copied to clipboard',
         'history.copied_label': '✓ Copied to clipboard!',
+        'history.save_as_note_btn': 'Add as Note',
+        'history.saved_as_note_label': 'Saved',
+        'history.saved_as_note_osd': 'Saved as note',
+        'history.note_already_exists_osd': 'Note already exists',
 
         // Notes Tab Navigation
         'notes.all_folders': 'All',
@@ -43,6 +47,7 @@ export const TRANSLATIONS = {
         'note_form.title_placeholder': 'Title...',
         'note_form.content_placeholder': 'Content (multiline supported)...',
         'note_form.folder_label': 'Folder:',
+        'note_form.select_folder_prompt': 'Select folder',
         'note_form.create_btn': 'Create',
         'note_form.update_btn': 'Update',
         'note_form.cancel_btn': 'Cancel',
@@ -102,6 +107,10 @@ export const TRANSLATIONS = {
         'history.delete_dialog_message': '¿Eliminar este registro?',
         'history.copied_feedback': 'Copiado al portapapeles',
         'history.copied_label': '✓ ¡Copiado al portapapeles!',
+        'history.save_as_note_btn': '+ Nota',
+        'history.saved_as_note_label': 'Guardada',
+        'history.saved_as_note_osd': 'Guardado como nota',
+        'history.note_already_exists_osd': 'La nota ya existe',
 
         // Notes Tab Navigation
         'notes.all_folders': 'Todas',
@@ -123,6 +132,7 @@ export const TRANSLATIONS = {
         'note_form.title_placeholder': 'Título...',
         'note_form.content_placeholder': 'Contenido (multilínea soportada)...',
         'note_form.folder_label': 'Carpeta:',
+        'note_form.select_folder_prompt': 'Seleccionar carpeta',
         'note_form.create_btn': 'Crear',
         'note_form.update_btn': 'Actualizar',
         'note_form.cancel_btn': 'Cancelar',
