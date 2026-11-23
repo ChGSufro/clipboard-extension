@@ -1,10 +1,10 @@
-/* Base stylesheet for clipboard-notes@local GNOME Shell extension */
+/* Base stylesheet for clipboard-notes@local GNOME Shell extension (GNOME 46) */
 
 .clipboard-sidebar-panel {
-    background-color: rgba(30, 30, 30, 0.95);
+    background-color: rgba(30, 30, 30, 0.98);
     border-left: 1px solid rgba(255, 255, 255, 0.1);
     box-shadow: -4px 0 12px rgba(0, 0, 0, 0.4);
-    width: 360px;
+    width: 380px;
 }
 
 .clipboard-sidebar-header {
@@ -12,39 +12,159 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+.clipboard-title-label {
+    font-weight: bold;
+    font-size: 12pt;
+    color: #ffffff;
+}
+
+.clipboard-close-button {
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: #aaaaaa;
+}
+
+.clipboard-search-entry {
+    margin: 8px 12px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.clipboard-tabs-box {
+    margin: 0 12px 8px 12px;
+}
+
 .clipboard-tab-button {
     padding: 6px 12px;
     border-radius: 6px;
     font-weight: bold;
     color: #cccccc;
+    margin-right: 6px;
 }
 
-.clipboard-tab-button:checked {
+.clipboard-tab-button:checked,
+.clipboard-folder-chip:checked,
+.clipboard-add-button {
     background-color: #3584e4;
     color: #ffffff;
 }
 
-.clipboard-item-card {
-    background-color: rgba(255, 255, 255, 0.05);
-    border-radius: 8px;
-    padding: 10px;
-    margin: 6px 12px;
-    border: 1px solid transparent;
+.clipboard-action-row,
+.clipboard-inline-form,
+.clipboard-note-actions-bar,
+.clipboard-folder-chips-box {
+    margin: 4px 12px;
 }
 
-.clipboard-item-card:hover {
+.clipboard-manual-entry,
+.clipboard-folder-entry,
+.clipboard-form-entry {
+    padding: 6px 8px;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+}
+
+.clipboard-add-button,
+.clipboard-clear-button,
+.clipboard-sm-button,
+.clipboard-del-folder-btn {
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+.clipboard-clear-button,
+.clipboard-sm-button {
     background-color: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.2);
+    color: #eeeeee;
+}
+
+.clipboard-del-folder-btn {
+    background-color: rgba(220, 50, 50, 0.25);
+    color: #ff8888;
+}
+
+.clipboard-item-card,
+.clipboard-note-card,
+.clipboard-note-form-box {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin: 4px 12px;
+}
+
+.clipboard-item-card:hover,
+.clipboard-note-card:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.clipboard-card-click-area {
+    background-color: transparent;
+    border: none;
+    padding: 0;
 }
 
 .clipboard-item-content {
-    font-size: 11pt;
+    font-size: 10.5pt;
     color: #eeeeee;
+}
+
+.clipboard-item-delete-btn,
+.clipboard-sm-icon-btn {
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #888888;
+}
+
+.clipboard-folder-chip {
+    padding: 4px 10px;
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #cccccc;
+    font-size: 9.5pt;
+    margin-right: 6px;
+}
+
+.clipboard-note-title {
+    font-weight: bold;
+    font-size: 11pt;
+    color: #ffffff;
+}
+
+.clipboard-empty-label {
+    margin: 20px;
+    color: #888888;
+    text-align: center;
+}
+
+.clipboard-error-label {
+    color: #ff5555;
+    font-size: 9pt;
 }
 
 .clipboard-confirm-dialog {
     background-color: #242424;
     border-radius: 12px;
-    padding: 24px;
+    padding: 20px;
     border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.clipboard-dialog-title {
+    font-weight: bold;
+    font-size: 12pt;
+    color: #ffffff;
+}
+
+.clipboard-dialog-message {
+    font-size: 10.5pt;
+    color: #cccccc;
+}
+
+.clipboard-dialog-delete-btn {
+    background-color: #c01c28;
+    color: #ffffff;
 }
