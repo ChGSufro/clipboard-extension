@@ -129,14 +129,9 @@ export function getPosixMode(path) {
 // Instantiate test suite runner
 const runner = new TestRunner();
 
-runner.test('Harness base verification and temp dir lifecycle', () => {
-    const tempDir = createTempDir();
-    assert(Gio.File.new_for_path(tempDir).query_exists(null), 'Temp dir should exist');
-    removeDirRecursive(tempDir);
-    assert(!Gio.File.new_for_path(tempDir).query_exists(null), 'Temp dir should be deleted');
-});
+// --- Test Scenarios (1 to 10) ---
 
-runner.test('Custom base path, atomic write, and POSIX permissions (0700 dir, 0600 files)', () => {
+runner.test('Scenario 1: POSIX permissions on base directory (0700) and atomic JSON files (0600)', () => {
     const tempDir = createTempDir();
     try {
         const storage = new StorageManager(tempDir);
@@ -176,7 +171,36 @@ runner.test('Custom base path, atomic write, and POSIX permissions (0700 dir, 06
     }
 });
 
-runner.test('History CRUD operations and whitespace rejection', () => {
+runner.test('Scenario 2: Resilience against non-existent or corrupted JSON files', () => {
+    const tempDir = createTempDir();
+    try {
+        const historyPath = GLib.build_filenamev([tempDir, 'history.json']);
+        const notesPath = GLib.build_filenamev([tempDir, 'notes.json']);
+
+        // Seed with malformed JSON content
+        GLib.file_set_contents(historyPath, '{ broken history json ::: unexpected token');
+        GLib.file_set_contents(notesPath, '["incomplete notes json');
+
+        const storage = new StorageManager(tempDir);
+        storage.initialize();
+
+        // Must gracefully fallback to default empty structures
+        assertEqual(storage.getHistory().length, 0, 'History should fallback to empty array on parse error');
+        assertEqual(storage.getFolders().length, 0, 'Folders should fallback to empty array on parse error');
+        assertEqual(storage.getNotes().length, 0, 'Notes should fallback to empty array on parse error');
+
+        // Verify normal operations can proceed after fallback
+        const item = storage.addHistoryItem('healthy after corruption');
+        assert(item !== null);
+        assertEqual(storage.getHistory().length, 1);
+
+        storage.cleanup();
+    } finally {
+        removeDirRecursive(tempDir);
+    }
+});
+
+runner.test('Scenario 3: History CRUD operations and whitespace rejection', () => {
     const tempDir = createTempDir();
     try {
         const storage = new StorageManager(tempDir);
@@ -229,7 +253,7 @@ runner.test('History CRUD operations and whitespace rejection', () => {
     }
 });
 
-runner.test('History deduplication with index 0 promotion and ID preservation', () => {
+runner.test('Scenario 4: History exact deduplication with index 0 promotion and ID preservation', () => {
     const tempDir = createTempDir();
     try {
         const storage = new StorageManager(tempDir);
@@ -262,7 +286,7 @@ runner.test('History deduplication with index 0 promotion and ID preservation', 
     }
 });
 
-runner.test('Deterministic history purge (daily 24h and weekly 7d) with simulated timestamps', () => {
+runner.test('Scenario 5: Deterministic history purge (daily 24h and weekly 7d) with simulated timestamps', () => {
     const tempDir = createTempDir();
     try {
         const storage = new StorageManager(tempDir);
@@ -272,7 +296,7 @@ runner.test('Deterministic history purge (daily 24h and weekly 7d) with simulate
         const oneHourMs = 3600 * 1000;
         const oneDayMs = 24 * 3600 * 1000;
 
-        // Test Daily Purge (threshold 24h)
+        // Test Daily Purge (threshold 24h = 86,400,000 ms)
         const recentItem = storage.addHistoryItem('recent 2h ago');
         recentItem.updatedAt = new Date(baseTime - (2 * oneHourMs)).toISOString();
 
@@ -282,12 +306,10 @@ runner.test('Deterministic history purge (daily 24h and weekly 7d) with simulate
         const veryOldItem = storage.addHistoryItem('old 8d ago');
         veryOldItem.updatedAt = new Date(baseTime - (8 * oneDayMs)).toISOString();
 
-        // Save simulated timestamps to storage
         storage._saveHistory();
 
         assertEqual(storage.getHistory().length, 3, 'Initial count is 3 before daily purge');
 
-        // Purge daily against baseTime
         const dailyPurged = storage.purgeOldHistory('daily', baseTime);
         assertEqual(dailyPurged, 2, 'Daily purge should remove 2 items (26h and 8d old)');
         assertEqual(storage.getHistory().length, 1, 'Only 1 item should remain');
@@ -316,6 +338,223 @@ runner.test('Deterministic history purge (daily 24h and weekly 7d) with simulate
         assert(remainingContents.includes('weekly recent 2d ago'));
         assert(remainingContents.includes('weekly medium 5d ago'));
         assert(!remainingContents.includes('weekly old 9d ago'));
+
+        storage.cleanup();
+    } finally {
+        removeDirRecursive(tempDir);
+    }
+});
+
+runner.test('Scenario 6: Single-level folder CRUD and duplicate name prevention', () => {
+    const tempDir = createTempDir();
+    try {
+        const storage = new StorageManager(tempDir);
+        storage.initialize();
+
+        assertEqual(storage.getFolders().length, 0, 'Initially folders array is empty');
+
+        // Empty folder name throws
+        assertThrows(
+            () => storage.createFolder('   '),
+            'Folder name cannot be empty',
+            'Empty folder name should throw'
+        );
+
+        // Create folders
+        const folder1 = storage.createFolder('Work');
+        assert(typeof folder1.id === 'string', 'Folder must have an id');
+        assertEqual(folder1.name, 'Work');
+        assertEqual(storage.getFolders().length, 1);
+
+        // Duplicate folder name throws
+        assertThrows(
+            () => storage.createFolder('Work'),
+            'DUPLICATE_FOLDER_NAME',
+            'Duplicate folder name should throw'
+        );
+
+        const folder2 = storage.createFolder('Personal');
+        assertEqual(storage.getFolders().length, 2);
+
+        // Update folder
+        const updated = storage.updateFolder(folder1.id, 'Work & Projects');
+        assertEqual(updated.name, 'Work & Projects');
+        assertEqual(storage.getFolderById(folder1.id).name, 'Work & Projects');
+
+        // Update with colliding name throws
+        assertThrows(
+            () => storage.updateFolder(folder1.id, 'Personal'),
+            'DUPLICATE_FOLDER_NAME',
+            'Updating folder to existing name should throw'
+        );
+
+        // Delete folder
+        const deleted = storage.deleteFolder(folder2.id);
+        assertEqual(deleted, true);
+        assertEqual(storage.getFolders().length, 1);
+        assertEqual(storage.deleteFolder('invalid-id'), false);
+
+        storage.cleanup();
+    } finally {
+        removeDirRecursive(tempDir);
+    }
+});
+
+runner.test('Scenario 7: Note CRUD operations and folder filtering (with and without folder)', () => {
+    const tempDir = createTempDir();
+    try {
+        const storage = new StorageManager(tempDir);
+        storage.initialize();
+
+        const folder = storage.createFolder('DevOps');
+
+        // Add note in folder
+        const note1 = storage.addNote({ folderId: folder.id, title: 'Deploy', content: 'docker compose up -d' });
+        // Add note without folder (null)
+        const note2 = storage.addNote({ folderId: null, title: 'Reminder', content: 'Check system logs' });
+
+        // Retrieve and filter
+        assertEqual(storage.getNotes().length, 2, 'Total notes count is 2');
+        assertEqual(storage.getNotes(folder.id).length, 1, '1 note in DevOps folder');
+        assertEqual(storage.getNotes(null).length, 1, '1 note in root');
+
+        const fetchedNote = storage.getNoteById(note1.id);
+        assertEqual(fetchedNote.title, 'Deploy');
+        assertEqual(fetchedNote.content, 'docker compose up -d');
+
+        // Update note
+        const updated = storage.updateNote(note1.id, {
+            title: 'Deploy Prod',
+            content: 'docker compose -f prod.yml up -d',
+        });
+        assertEqual(updated.title, 'Deploy Prod');
+        assertEqual(updated.content, 'docker compose -f prod.yml up -d');
+
+        // Move note from folder to root
+        const moved = storage.updateNote(note1.id, { folderId: null });
+        assertEqual(moved.folderId, null);
+        assertEqual(storage.getNotes(null).length, 2);
+
+        // Delete note
+        assertEqual(storage.deleteNote(note2.id), true);
+        assertEqual(storage.getNotes().length, 1);
+        assertEqual(storage.deleteNote('invalid-note-id'), false);
+
+        // Clear notes
+        storage.clearNotes();
+        assertEqual(storage.getNotes().length, 0);
+
+        storage.cleanup();
+    } finally {
+        removeDirRecursive(tempDir);
+    }
+});
+
+runner.test('Scenario 8: Intra-folder note deduplication collision detection', () => {
+    const tempDir = createTempDir();
+    try {
+        const storage = new StorageManager(tempDir);
+        storage.initialize();
+
+        const folder = storage.createFolder('Commands');
+        storage.addNote({ folderId: folder.id, title: 'Ping', content: 'ping -c 4 8.8.8.8' });
+
+        // Second note with identical content in same folder must throw DUPLICATE_NOTE_IN_FOLDER
+        assertThrows(
+            () => storage.addNote({ folderId: folder.id, title: 'Ping duplicate', content: 'ping -c 4 8.8.8.8' }),
+            'DUPLICATE_NOTE_IN_FOLDER',
+            'Adding duplicate content in same folder must throw'
+        );
+
+        // Updating another note in same folder to collide must throw
+        const otherNote = storage.addNote({ folderId: folder.id, title: 'Traceroute', content: 'traceroute 8.8.8.8' });
+        assertThrows(
+            () => storage.updateNote(otherNote.id, { content: 'ping -c 4 8.8.8.8' }),
+            'DUPLICATE_NOTE_IN_FOLDER',
+            'Updating note to duplicate content in same folder must throw'
+        );
+
+        storage.cleanup();
+    } finally {
+        removeDirRecursive(tempDir);
+    }
+});
+
+runner.test('Scenario 9: Identical note content allowed across different folders', () => {
+    const tempDir = createTempDir();
+    try {
+        const storage = new StorageManager(tempDir);
+        storage.initialize();
+
+        const folderA = storage.createFolder('Env Development');
+        const folderB = storage.createFolder('Env Production');
+
+        // Root note without folder
+        const noteRoot = storage.addNote({
+            folderId: null,
+            title: 'DB URL',
+            content: 'DATABASE_URL=postgres://localhost:5432',
+        });
+        // Same content in Folder A
+        const noteA = storage.addNote({
+            folderId: folderA.id,
+            title: 'Dev DB',
+            content: 'DATABASE_URL=postgres://localhost:5432',
+        });
+        // Same content in Folder B
+        const noteB = storage.addNote({
+            folderId: folderB.id,
+            title: 'Prod DB',
+            content: 'DATABASE_URL=postgres://localhost:5432',
+        });
+
+        assert(noteRoot !== null && noteA !== null && noteB !== null);
+        assertEqual(storage.getNotes().length, 3, 'Three notes with identical content exist across distinct scopes');
+
+        storage.cleanup();
+    } finally {
+        removeDirRecursive(tempDir);
+    }
+});
+
+runner.test('Scenario 10: Referential integrity on folder deletion: orphan vs cascade', () => {
+    const tempDir = createTempDir();
+    try {
+        const storage = new StorageManager(tempDir);
+        storage.initialize();
+
+        // --- Test Orphan Action ---
+        const folderOrphan = storage.createFolder('To Orphan');
+        const note1 = storage.addNote({ folderId: folderOrphan.id, title: 'Note 1', content: 'Content 1' });
+        const note2 = storage.addNote({ folderId: folderOrphan.id, title: 'Note 2', content: 'Content 2' });
+
+        assertEqual(storage.getNotes(folderOrphan.id).length, 2);
+
+        // Delete folder with default orphan action
+        storage.deleteFolder(folderOrphan.id, 'orphan');
+
+        assertEqual(storage.getFolders().length, 0, 'Folder should be removed');
+        assertEqual(storage.getNotes().length, 2, 'Notes must NOT be deleted');
+        const refetched1 = storage.getNoteById(note1.id);
+        const refetched2 = storage.getNoteById(note2.id);
+        assertEqual(refetched1.folderId, null, 'Note 1 folderId must become null');
+        assertEqual(refetched2.folderId, null, 'Note 2 folderId must become null');
+
+        // --- Test Cascade Action ---
+        const folderCascade = storage.createFolder('To Cascade');
+        const note3 = storage.addNote({ folderId: folderCascade.id, title: 'Note 3', content: 'Content 3' });
+        const note4 = storage.addNote({ folderId: folderCascade.id, title: 'Note 4', content: 'Content 4' });
+
+        // Total notes: 2 (orphaned) + 2 (in cascade folder) = 4
+        assertEqual(storage.getNotes().length, 4);
+
+        // Delete folder with cascade action
+        storage.deleteFolder(folderCascade.id, 'cascade');
+
+        assertEqual(storage.getFolders().length, 0, 'Cascade folder should be removed');
+        assertEqual(storage.getNotes().length, 2, 'Cascade notes should be completely deleted');
+        assertEqual(storage.getNoteById(note3.id), null, 'Note 3 should not exist');
+        assertEqual(storage.getNoteById(note4.id), null, 'Note 4 should not exist');
 
         storage.cleanup();
     } finally {
