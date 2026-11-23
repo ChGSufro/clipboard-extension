@@ -1,0 +1,28 @@
+# Entorno operativo y de agentes (Aislamiento Multiagent Core)
+.agents/
+.ai/
+plans/
+staging/
+
+# Esquemas compilados y cachés de GNOME
+schemas/gschemas.compiled
+
+# Empaquetado y artefactos de distribución
+*.zip
+*.tar.gz
+dist/
+build/
+
+# Archivos de entorno y credenciales
+.env
+.env.local
+*.pem
+*.key
+
+# Editor y sistema operativo
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
