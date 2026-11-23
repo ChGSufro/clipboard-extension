@@ -74,38 +74,68 @@ export class StorageManager {
         return this._notesFile;
     }
 
+    // --- History Operations ---
+
     getHistory() {
         return this._historyData.items;
     }
 
-    getNotes() {
-        return this._notesData;
+    getHistoryItemById(id) {
+        return this._historyData.items.find(item => item.id === id) || null;
     }
 
     addHistoryItem(content) {
-        const now = new Date().toISOString();
+        if (typeof content !== 'string' || content.trim().length === 0) {
+            return null;
+        }
+
         const trimmed = content.trim();
+        const now = new Date().toISOString();
 
         const existingIndex = this._historyData.items.findIndex(item => item.content === trimmed);
         if (existingIndex >= 0) {
-            const item = this._historyData.items.splice(existingIndex, 1)[0];
+            const [item] = this._historyData.items.splice(existingIndex, 1);
             item.updatedAt = now;
             this._historyData.items.unshift(item);
-        } else {
-            this._historyData.items.unshift({
-                id: GLib.uuid_string_random(),
-                content: trimmed,
-                createdAt: now,
-                updatedAt: now,
-            });
+            this._saveHistory();
+            return item;
         }
 
+        const newItem = {
+            id: GLib.uuid_string_random(),
+            content: trimmed,
+            createdAt: now,
+            updatedAt: now,
+        };
+        this._historyData.items.unshift(newItem);
         this._saveHistory();
+        return newItem;
+    }
+
+    updateHistoryItem(id, newContent) {
+        if (typeof newContent !== 'string' || newContent.trim().length === 0) {
+            throw new Error('History content cannot be empty');
+        }
+
+        const item = this.getHistoryItemById(id);
+        if (!item) {
+            return null;
+        }
+
+        item.content = newContent.trim();
+        item.updatedAt = new Date().toISOString();
+        this._saveHistory();
+        return item;
     }
 
     deleteHistoryItem(id) {
+        const beforeCount = this._historyData.items.length;
         this._historyData.items = this._historyData.items.filter(item => item.id !== id);
-        this._saveHistory();
+        if (this._historyData.items.length !== beforeCount) {
+            this._saveHistory();
+            return true;
+        }
+        return false;
     }
 
     clearHistory() {
@@ -113,39 +143,21 @@ export class StorageManager {
         this._saveHistory();
     }
 
-    addNote({ folderId = null, title, content }) {
-        const now = new Date().toISOString();
-        const newNote = {
-            id: GLib.uuid_string_random(),
-            folderId,
-            title: title.trim(),
-            content: content.trim(),
-            createdAt: now,
-            updatedAt: now,
-        };
-        this._notesData.notes.unshift(newNote);
-        this._saveNotes();
-        return newNote;
-    }
-
-    deleteNote(id) {
-        this._notesData.notes = this._notesData.notes.filter(note => note.id !== id);
-        this._saveNotes();
-    }
-
-    purgeOldHistory(retentionPeriod = 'daily') {
+    purgeOldHistory(retentionPeriod = 'daily', nowMs = null) {
         const maxAgeMs = retentionPeriod === 'weekly' ? 604800000 : 86400000;
-        const now = Date.now();
+        const currentTime = nowMs !== null ? nowMs : Date.now();
 
         const beforeCount = this._historyData.items.length;
         this._historyData.items = this._historyData.items.filter(item => {
             const itemTime = Date.parse(item.updatedAt);
-            return (now - itemTime) <= maxAgeMs;
+            return (currentTime - itemTime) <= maxAgeMs;
         });
 
-        if (this._historyData.items.length !== beforeCount) {
+        const purgedCount = beforeCount - this._historyData.items.length;
+        if (purgedCount > 0) {
             this._saveHistory();
         }
+        return purgedCount;
     }
 
     _ensureDirectories() {
