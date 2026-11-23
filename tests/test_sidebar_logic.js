@@ -1,4 +1,5 @@
 import system from 'system';
+import Gtk from 'gi://Gtk?version=4.0';
 
 /**
  * Pure helper functions for sidebar UI logic
@@ -69,6 +70,29 @@ export function isAcceptableMimeType(mimetypes) {
         }
     }
     return mimetypes.some(m => typeof m === 'string' && (m.toLowerCase().includes('text/plain') || m.toLowerCase().includes('utf8_string') || m.toLowerCase() === 'string'));
+}
+
+export function normalizeAccelerator(str) {
+    if (!str || typeof str !== 'string') return '';
+    let formatted = str.trim();
+    if (formatted.length === 0) return '';
+
+    if (!formatted.includes('<')) {
+        const parts = formatted.split('+').map(p => p.trim());
+        const key = parts.pop();
+        const mods = parts.map(m => {
+            const low = m.toLowerCase();
+            if (low === 'ctrl' || low === 'control') return '<Control>';
+            if (low === 'alt') return '<Alt>';
+            if (low === 'shift') return '<Shift>';
+            if (low === 'super' || low === 'win' || low === 'meta') return '<Super>';
+            return `<${m}>`;
+        }).join('');
+        formatted = mods + key;
+    }
+
+    const [ok, keyval, mods] = Gtk.accelerator_parse(formatted);
+    return ok ? Gtk.accelerator_name(keyval, mods) : null;
 }
 
 export class TestRunner {
@@ -172,6 +196,15 @@ runner.test('isAcceptableMimeType: Safe text filtering and binary/URI rejection'
     assert(!isAcceptableMimeType(['application/octet-stream', 'text/plain']));
     assert(!isAcceptableMimeType([]));
     assert(!isAcceptableMimeType(null));
+});
+
+runner.test('normalizeAccelerator: Normalizes user key combinations to GTK accelerator format', () => {
+    assertEqual(normalizeAccelerator('Ctrl+Alt+v'), '<Control><Alt>v');
+    assertEqual(normalizeAccelerator('Super+v'), '<Super>v');
+    assertEqual(normalizeAccelerator('Alt+Tab'), '<Alt>Tab');
+    assertEqual(normalizeAccelerator('<Control><Alt>v'), '<Control><Alt>v');
+    assertEqual(normalizeAccelerator(''), '');
+    assertEqual(normalizeAccelerator(null), '');
 });
 
 runner.run();

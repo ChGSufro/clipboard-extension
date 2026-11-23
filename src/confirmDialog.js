@@ -1,11 +1,13 @@
-import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
+import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 
 /**
  * Native confirmation modal dialog for destructive deletion actions.
  */
-export class ConfirmDialog extends ModalDialog.ModalDialog {
+export const ConfirmDialog = GObject.registerClass(
+class ConfirmDialog extends ModalDialog.ModalDialog {
     /**
      * @param {Object} options
      * @param {string} options.title - Dialog title
@@ -68,4 +70,4 @@ export class ConfirmDialog extends ModalDialog.ModalDialog {
             deleteButton.add_style_class_name('clipboard-dialog-delete-btn');
         }
     }
-}
+});
