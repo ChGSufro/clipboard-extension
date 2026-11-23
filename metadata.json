@@ -1,6 +1,6 @@
 {
   "uuid": "clipboard-notes@local",
-  "name": "Clipboard & Notes Sidebar",
+  "name": "Clipboard and Notes Sidebar",
   "description": "Native GNOME Shell clipboard history and persistent notes sidebar",
   "shell-version": [
     "46"
