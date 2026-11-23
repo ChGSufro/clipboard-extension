@@ -1,6 +1,7 @@
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import system from 'system';
+import { StorageManager } from '../src/storageManager.js';
 
 /**
  * Headless test harness for StorageManager
@@ -133,6 +134,46 @@ runner.test('Harness base verification and temp dir lifecycle', () => {
     assert(Gio.File.new_for_path(tempDir).query_exists(null), 'Temp dir should exist');
     removeDirRecursive(tempDir);
     assert(!Gio.File.new_for_path(tempDir).query_exists(null), 'Temp dir should be deleted');
+});
+
+runner.test('Custom base path, atomic write, and POSIX permissions (0700 dir, 0600 files)', () => {
+    const tempDir = createTempDir();
+    try {
+        const storage = new StorageManager(tempDir);
+        assertEqual(storage.getBasePath(), tempDir, 'Base path matches custom temp dir');
+        assertEqual(
+            storage.getHistoryFilePath(),
+            GLib.build_filenamev([tempDir, 'history.json']),
+            'History file path matches'
+        );
+        assertEqual(
+            storage.getNotesFilePath(),
+            GLib.build_filenamev([tempDir, 'notes.json']),
+            'Notes file path matches'
+        );
+
+        storage.initialize();
+
+        // Verify directory mode is 0700
+        const dirMode = getPosixMode(tempDir);
+        assertEqual(dirMode, 0o700, `Directory permissions must be 0700, got 0${dirMode.toString(8)}`);
+
+        // Verify history.json exists and mode is 0600
+        const historyFile = Gio.File.new_for_path(storage.getHistoryFilePath());
+        assert(historyFile.query_exists(null), 'history.json must physically exist');
+        const historyMode = getPosixMode(storage.getHistoryFilePath());
+        assertEqual(historyMode, 0o600, `history.json permissions must be 0600, got 0${historyMode.toString(8)}`);
+
+        // Verify notes.json exists and mode is 0600
+        const notesFile = Gio.File.new_for_path(storage.getNotesFilePath());
+        assert(notesFile.query_exists(null), 'notes.json must physically exist');
+        const notesMode = getPosixMode(storage.getNotesFilePath());
+        assertEqual(notesMode, 0o600, `notes.json permissions must be 0600, got 0${notesMode.toString(8)}`);
+
+        storage.cleanup();
+    } finally {
+        removeDirRecursive(tempDir);
+    }
 });
 
 // Run all registered tests

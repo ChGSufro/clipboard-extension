@@ -6,9 +6,17 @@ import Gio from 'gi://Gio';
  * Enforces 0700 directory permissions and 0600 file permissions.
  */
 export class StorageManager {
-    constructor() {
-        const dataDir = GLib.get_user_data_dir();
-        this._basePath = GLib.build_filenamev([dataDir, 'clipboard-notes@local']);
+    /**
+     * @param {string|null} [customBasePath=null] - Base directory for data storage. If null, defaults to $XDG_DATA_HOME/clipboard-notes@local
+     */
+    constructor(customBasePath = null) {
+        if (customBasePath) {
+            this._basePath = customBasePath;
+        } else {
+            const dataDir = GLib.get_user_data_dir();
+            this._basePath = GLib.build_filenamev([dataDir, 'clipboard-notes@local']);
+        }
+
         this._historyFile = GLib.build_filenamev([this._basePath, 'history.json']);
         this._notesFile = GLib.build_filenamev([this._basePath, 'notes.json']);
         this._purgeTimeoutId = 0;
@@ -17,17 +25,53 @@ export class StorageManager {
         this._notesData = { version: 1, folders: [], notes: [] };
     }
 
-    initialize() {
+    /**
+     * Initializes storage directories, loads existing data, and optionally starts the purge timer.
+     * @param {Object} [options={}]
+     * @param {boolean} [options.startTimer=false]
+     * @param {string} [options.retentionPeriod='daily']
+     */
+    initialize(options = {}) {
+        const { startTimer = false, retentionPeriod = 'daily' } = options;
+
         this._ensureDirectories();
         this._loadAllData();
-        this._startPurgeTimer();
+
+        // Ensure default physical files exist with strict 0600 POSIX permissions
+        if (!Gio.File.new_for_path(this._historyFile).query_exists(null)) {
+            this._saveHistory();
+        }
+        if (!Gio.File.new_for_path(this._notesFile).query_exists(null)) {
+            this._saveNotes();
+        }
+
+        if (startTimer) {
+            this._startPurgeTimer(retentionPeriod);
+        }
     }
 
+    /**
+     * Stops GLib timers and releases resource references.
+     */
     cleanup() {
         if (this._purgeTimeoutId) {
             GLib.Source.remove(this._purgeTimeoutId);
             this._purgeTimeoutId = 0;
         }
+    }
+
+    // --- Configuration Getters ---
+
+    getBasePath() {
+        return this._basePath;
+    }
+
+    getHistoryFilePath() {
+        return this._historyFile;
+    }
+
+    getNotesFilePath() {
+        return this._notesFile;
     }
 
     getHistory() {
@@ -108,8 +152,8 @@ export class StorageManager {
         const dir = Gio.File.new_for_path(this._basePath);
         if (!dir.query_exists(null)) {
             dir.make_directory_with_parents(null);
-            GLib.chmod(this._basePath, 0o700);
         }
+        GLib.chmod(this._basePath, 0o700);
     }
 
     _loadAllData() {
@@ -125,7 +169,8 @@ export class StorageManager {
             }
             const [, contents] = file.load_contents(null);
             const decoder = new TextDecoder('utf-8');
-            return JSON.parse(decoder.decode(contents));
+            const parsed = JSON.parse(decoder.decode(contents));
+            return (parsed && typeof parsed === 'object') ? parsed : defaultValue;
         } catch (e) {
             return defaultValue;
         }
@@ -145,14 +190,14 @@ export class StorageManager {
             GLib.file_set_contents(filePath, jsonStr);
             GLib.chmod(filePath, 0o600);
         } catch (e) {
-            logError(e, `Failed to write atomic file at ${filePath}`);
+            console.error(`Failed to write atomic file at ${filePath}:`, e);
         }
     }
 
-    _startPurgeTimer() {
-        this.purgeOldHistory();
+    _startPurgeTimer(retentionPeriod = 'daily') {
+        this.purgeOldHistory(retentionPeriod);
         this._purgeTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 3600, () => {
-            this.purgeOldHistory();
+            this.purgeOldHistory(retentionPeriod);
             return GLib.SOURCE_CONTINUE;
         });
     }
