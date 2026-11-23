@@ -1,3 +1,4 @@
+import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import { ConfirmDialog } from './confirmDialog.js';
 import { i18n } from './i18n.js';
@@ -5,11 +6,7 @@ import { filterNotes, truncateText } from './utils.js';
 
 function createBtn({ label = '', style = '', checked = false, expand = false, onClick = null }) {
     const b = new St.Button({
-        label,
-        style_class: style,
-        checked: Boolean(checked),
-        x_expand: Boolean(expand),
-        can_focus: true,
+        label, style_class: style, checked: Boolean(checked), x_expand: Boolean(expand), can_focus: true,
     });
     if (onClick) b.connect('clicked', onClick);
     return b;
@@ -65,10 +62,7 @@ export class NotesView {
             },
         }));
         container.add_child(navBar);
-
-        if (this._folderDropdownOpen) {
-            this._renderFolderDropdown(container);
-        }
+        if (this._folderDropdownOpen) this._renderFolderDropdown(container);
     }
 
     _renderFolderDropdown(container) {
@@ -96,18 +90,12 @@ export class NotesView {
         bar.add_child(createBtn({
             label: i18n.t('notes.add_note_btn'),
             style: 'clipboard-sm-button',
-            onClick: () => {
-                this._showNoteForm = !this._showNoteForm;
-                this._onRefreshRequested();
-            },
+            onClick: () => { this._showNoteForm = !this._showNoteForm; this._onRefreshRequested(); },
         }));
         bar.add_child(createBtn({
             label: i18n.t('notes.add_folder_btn'),
             style: 'clipboard-sm-button',
-            onClick: () => {
-                this._showFolderForm = !this._showFolderForm;
-                this._onRefreshRequested();
-            },
+            onClick: () => { this._showFolderForm = !this._showFolderForm; this._onRefreshRequested(); },
         }));
 
         if (this._selectedFolderId && this._selectedFolderId !== 'all') {
@@ -138,7 +126,8 @@ export class NotesView {
             can_focus: true,
             x_expand: true,
         });
-        const saveBtn = createBtn({
+        row.add_child(e);
+        row.add_child(createBtn({
             label: i18n.t('folder_form.save_btn'),
             style: 'clipboard-add-button',
             onClick: () => {
@@ -148,53 +137,61 @@ export class NotesView {
                     this._storageManager.createFolder(name);
                     this._showFolderForm = false;
                     this._onRefreshRequested();
-                } catch (_) {
-                    e.set_text('');
-                }
+                } catch (_) { e.set_text(''); }
             },
-        });
-        row.add_child(e);
-        row.add_child(saveBtn);
+        }));
         container.add_child(row);
     }
 
-    _buildFolderChipsRow(initialFolderId, onSelect) {
+    _buildFolderDropdownSelector(initialFolderId, onSelect) {
+        const container = new St.BoxLayout({ vertical: true });
         const row = new St.BoxLayout({ style_class: 'clipboard-folder-select-row', vertical: false });
         row.add_child(new St.Label({
             text: i18n.t('note_form.folder_label'),
             style_class: 'clipboard-folder-select-label',
         }));
 
-        const scroll = new St.ScrollView({
-            hscrollbar_policy: St.PolicyType.AUTOMATIC,
-            vscrollbar_policy: St.PolicyType.NEVER,
-            x_expand: true,
-        });
-        const chipsBox = new St.BoxLayout({ style_class: 'clipboard-folder-select-chips', vertical: false });
-
         let currentId = initialFolderId;
+        const menu = new St.BoxLayout({
+            style_class: 'clipboard-folder-dropdown-menu',
+            vertical: true,
+            visible: false,
+        });
+
+        const getBtnLabel = isOpen => `${this._getFolderDisplayName(currentId)} ${isOpen ? '▴' : '▾'}`;
+        const folderBtn = createBtn({
+            label: getBtnLabel(false),
+            style: 'clipboard-folder-dropdown-btn',
+            expand: true,
+            onClick: () => {
+                menu.visible = !menu.visible;
+                folderBtn.label = getBtnLabel(menu.visible);
+            },
+        });
+        row.add_child(folderBtn);
+        container.add_child(row);
+
         const buttons = [];
         const opts = [{ id: null, name: i18n.t('notes.no_folder') }, ...this._storageManager.getFolders()];
-
         for (const opt of opts) {
             const btn = createBtn({
                 label: opt.name,
-                style: 'clipboard-folder-chip',
+                style: 'clipboard-folder-menu-item',
                 checked: currentId === opt.id,
                 onClick: () => {
                     currentId = opt.id;
                     buttons.forEach(b => { b.checked = (b._folderId === currentId); });
+                    folderBtn.label = getBtnLabel(false);
+                    menu.visible = false;
                     onSelect(currentId);
                 },
             });
             btn._folderId = opt.id;
             buttons.push(btn);
-            chipsBox.add_child(btn);
+            menu.add_child(btn);
         }
-
-        scroll.add_child(chipsBox);
-        row.add_child(scroll);
-        return row;
+        container.add_child(menu);
+        return container;
     }
 
     _handleSaveNote(note, title, content, folderId, errLabel) {
@@ -231,20 +228,50 @@ export class NotesView {
             text: note?.content || '',
             style_class: 'clipboard-form-entry-multiline',
             can_focus: true,
+            reactive: true,
         });
+
+        const hintActor = typeof c.get_hint_actor === 'function' ? c.get_hint_actor() : c.hint_actor;
+        if (hintActor) hintActor.reactive = false;
+
         const clText = typeof c.get_clutter_text === 'function' ? c.get_clutter_text() : c.clutter_text;
         if (clText) {
+            clText.reactive = true;
+            clText.editable = true;
+            clText.can_focus = true;
             clText.single_line_mode = false;
             clText.activatable = false;
             clText.line_wrap = true;
-            clText.editable = true;
+        }
+
+        c.connect('button-press-event', () => {
+            if (clText && typeof clText.grab_key_focus === 'function') {
+                clText.grab_key_focus();
+            }
+            return Clutter.EVENT_STOP;
+        });
+
+        const handleTab = (_a, ev) => {
+            const sym = typeof ev.get_key_symbol === 'function' ? ev.get_key_symbol() : ev.keyval;
+            if (sym === Clutter.KEY_Tab || sym === Clutter.KEY_ISO_Left_Tab) {
+                if (clText && typeof clText.grab_key_focus === 'function') {
+                    clText.grab_key_focus();
+                }
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        };
+        t.connect('key-press-event', handleTab);
+        const tClText = typeof t.get_clutter_text === 'function' ? t.get_clutter_text() : t.clutter_text;
+        if (tClText && typeof tClText.connect === 'function') {
+            tClText.connect('key-press-event', handleTab);
         }
 
         let formFolderId = note
             ? (note.folderId !== undefined ? note.folderId : null)
             : (this._selectedFolderId !== 'all' ? this._selectedFolderId : null);
 
-        const chipsRow = this._buildFolderChipsRow(formFolderId, id => { formFolderId = id; });
+        const folderSelector = this._buildFolderDropdownSelector(formFolderId, id => { formFolderId = id; });
         const err = new St.Label({ text: '', style_class: 'clipboard-error-label', visible: false });
 
         const btnRow = new St.BoxLayout({ vertical: false, style_class: 'clipboard-form-btn-row' });
@@ -268,7 +295,7 @@ export class NotesView {
             },
         }));
 
-        [t, c, chipsRow, err, btnRow].forEach(w => box.add_child(w));
+        [t, c, folderSelector, err, btnRow].forEach(w => box.add_child(w));
         container.add_child(box);
     }
 
