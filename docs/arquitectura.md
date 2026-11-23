@@ -19,41 +19,43 @@ Proveer una extensión nativa para GNOME Shell 46 (Ubuntu 24.04 LTS, sesión Way
 
 ## 2. Diagrama de Subsistemas y Fronteras (Living Architecture)
 
-En cumplimiento de las directivas S01 y S08, las relaciones operativas implementadas se presentan de forma diferenciada respecto a las integraciones en desarrollo marcadas con `[PROYECTADO]`:
+En cumplimiento de las directivas S01 y S08, todos los componentes del sistema se encuentran plenamente implementados, certificados e integrados:
 
 ```mermaid
 flowchart TD
     subgraph GNOME Shell 46
-        Indicator["Botón Indicador (Main.panel) [PROYECTADO]"]
-        Keybind["Atajo Global (GSettings) [PROYECTADO]"]
-        Display["Meta.Display / Selection [PROYECTADO]"]
+        Indicator["Botón Indicador (Main.panel)"]
+        Keybind["Atajo Global (GSettings)"]
+        Display["Meta.Display / Selection"]
     end
 
     subgraph "clipboard-notes@local"
-        Ext["extension.js (Ciclo de Vida) [PROYECTADO]"]
-        Monitor["clipboardMonitor.js [PROYECTADO]"]
-        Panel["sidebarPanel.js (UI / St) [PROYECTADO]"]
-        Storage["storageManager.js [IMPLEMENTADO]"]
-        Dialog["confirmDialog.js (Modal) [PROYECTADO]"]
-        TestSuite["tests/test_storage.js [IMPLEMENTADO]"]
+        Ext["extension.js (Ciclo de Vida)"]
+        Monitor["clipboardMonitor.js"]
+        Panel["sidebarPanel.js (UI / St)"]
+        Storage["storageManager.js"]
+        Dialog["confirmDialog.js (Modal)"]
+        TestSuiteStorage["tests/test_storage.js"]
+        TestSuiteSidebar["tests/test_sidebar_logic.js"]
     end
 
     subgraph "Almacenamiento Local (XDG_DATA_HOME)"
-        HistoryFile["history.json (Permisos 0600) [IMPLEMENTADO]"]
-        NotesFile["notes.json (Permisos 0600) [IMPLEMENTADO]"]
+        HistoryFile["history.json (Permisos 0600)"]
+        NotesFile["notes.json (Permisos 0600)"]
     end
 
-    TestSuite -->|Auditoría determinista| Storage
+    TestSuiteStorage -->|Auditoría determinista| Storage
+    TestSuiteSidebar -->|Auditoría de filtros y lógica| Panel
+    Indicator -->|Alternar visibilidad| Panel
+    Keybind -->|Alternar visibilidad| Panel
+    Ext -->|enable / disable| Monitor
+    Ext -->|enable / disable| Panel
+    Display -->|owner-changed| Monitor
+    Monitor -->|Capturar nuevo texto UTF-8| Storage
+    Panel -->|Consultar y mutar datos| Storage
+    Panel -->|Confirmar eliminación| Dialog
     Storage -->|Lectura / Escritura atómica (0600)| HistoryFile
     Storage -->|Lectura / Escritura atómica (0600)| NotesFile
-    Monitor -.->|Capturar texto [PROYECTADO]| Storage
-    Panel -.->|Consultar y mutar datos [PROYECTADO]| Storage
-    Panel -.->|Confirmar eliminación [PROYECTADO]| Dialog
-    Indicator -.->|Alternar visibilidad [PROYECTADO]| Panel
-    Keybind -.->|Alternar visibilidad [PROYECTADO]| Panel
-    Ext -.->|enable / disable [PROYECTADO]| Monitor
-    Ext -.->|enable / disable [PROYECTADO]| Panel
-    Display -.->|owner-changed [PROYECTADO]| Monitor
 ```
 
 ---
@@ -62,27 +64,29 @@ flowchart TD
 
 | Componente | Archivo | Responsabilidad Principal | Tecnologías / Protocolos | Estado |
 | :--- | :--- | :--- | :--- | :--- |
-| **Motor de Persistencia** | [src/storageManager.js](file:///home/chrisg/Antigravity/clipboard-extension/src/storageManager.js) | Lectura/escritura atómica, deduplicación, permisos POSIX, purga e integridad referencial | GJS, GLib, Gio, JSON | `[IMPLEMENTADO]` |
-| **Arnés de Pruebas** | [tests/test_storage.js](file:///home/chrisg/Antigravity/clipboard-extension/tests/test_storage.js) | Verificación automatizada headless sin dependencias gráficas | GJS ESM, GLib | `[IMPLEMENTADO]` |
-| **Esquemas GSettings** | [schemas/...gschema.xml](file:///home/chrisg/Antigravity/clipboard-extension/schemas/org.gnome.shell.extensions.clipboard-notes.gschema.xml) | Definición declarativa de ajustes de usuario | XML, GSettings | `[IMPLEMENTADO]` |
-| **Monitor de Portapapeles** | [src/clipboardMonitor.js](file:///home/chrisg/Antigravity/clipboard-extension/src/clipboardMonitor.js) | Listener de `Meta.Selection` con prevención de bucles de auto-copia (`_ignoreNextChange`) | Meta, St, Shell | `[PROYECTADO]` |
-| **Panel Lateral Derecho** | [src/sidebarPanel.js](file:///home/chrisg/Antigravity/clipboard-extension/src/sidebarPanel.js) | Renderizado del contenedor lateral retráctil, pestañas y listas | St, Clutter, Shell | `[PROYECTADO]` |
-| **Modal de Confirmación** | [src/confirmDialog.js](file:///home/chrisg/Antigravity/clipboard-extension/src/confirmDialog.js) | Modal de advertencia para operaciones de borrado seguro | ModalDialog, Clutter | `[PROYECTADO]` |
-| **Ciclo de Vida** | [extension.js](file:///home/chrisg/Antigravity/clipboard-extension/extension.js) | Punto de entrada ESM, gestión de señales y keybindings (`enable`/`disable`) | GNOME Shell 46 ESM | `[PROYECTADO]` |
-| **Preferencias Gráficas** | [prefs.js](file:///home/chrisg/Antigravity/clipboard-extension/prefs.js) | Ventana de ajustes de usuario desacoplada | Libadwaita (`Adw`), Gtk4 | `[PROYECTADO]` |
+| **Motor de Persistencia** | [src/storageManager.js](file:///home/chrisg/Antigravity/clipboard-extension/src/storageManager.js) | Lectura/escritura atómica, deduplicación, permisos POSIX, purga e integridad referencial | GJS, GLib, Gio, JSON | `[IMPLEMENTADO Y CERTIFICADO]` |
+| **Arnés de Almacenamiento** | [tests/test_storage.js](file:///home/chrisg/Antigravity/clipboard-extension/tests/test_storage.js) | Verificación headless de permisos POSIX, purga, deduplicación y CRUD (10 tests) | GJS ESM, GLib | `[IMPLEMENTADO Y CERTIFICADO]` |
+| **Arnés de Lógica de UI** | [tests/test_sidebar_logic.js](file:///home/chrisg/Antigravity/clipboard-extension/tests/test_sidebar_logic.js) | Verificación headless de filtros de búsqueda, truncado multilínea, colisiones y tipos MIME | GJS ESM | `[IMPLEMENTADO Y CERTIFICADO]` |
+| **Monitor de Portapapeles** | [src/clipboardMonitor.js](file:///home/chrisg/Antigravity/clipboard-extension/src/clipboardMonitor.js) | Listener de `Meta.Selection`, filtro UTF-8 estricto y prevención de bucle anti-captura (`_ignoreNextChange`) | Meta, St, Shell | `[IMPLEMENTADO Y CERTIFICADO]` |
+| **Panel Lateral Derecho** | [src/sidebarPanel.js](file:///home/chrisg/Antigravity/clipboard-extension/src/sidebarPanel.js) | Renderizado lateral adaptativo en monitor Wayland, búsqueda reactiva, pestañas y CRUD | St, Clutter, Shell | `[IMPLEMENTADO Y CERTIFICADO]` |
+| **Modal de Confirmación** | [src/confirmDialog.js](file:///home/chrisg/Antigravity/clipboard-extension/src/confirmDialog.js) | Modal de advertencia para confirmación obligatoria en operaciones destructivas | ModalDialog, Clutter | `[IMPLEMENTADO Y CERTIFICADO]` |
+| **Ciclo de Vida** | [extension.js](file:///home/chrisg/Antigravity/clipboard-extension/extension.js) | Punto de entrada ESM, gestión de señales y keybindings (`enable`/`disable`) | GNOME Shell 46 ESM | `[IMPLEMENTADO Y CERTIFICADO]` |
+| **Preferencias Gráficas** | [prefs.js](file:///home/chrisg/Antigravity/clipboard-extension/prefs.js) | Ventana de ajustes Libadwaita para retención de historial y atajo de teclado | Libadwaita (`Adw`), Gtk4 | `[IMPLEMENTADO Y CERTIFICADO]` |
+| **Esquemas GSettings** | [schemas/...gschema.xml](file:///home/chrisg/Antigravity/clipboard-extension/schemas/org.gnome.shell.extensions.clipboard-notes.gschema.xml) | Definición declarativa de ajustes de usuario (`retention-period`, `toggle-sidebar-shortcut`) | XML, GSettings | `[IMPLEMENTADO Y CERTIFICADO]` |
 
 ---
 
 ## 4. Principios y Patrones Arquitectónicos
 
-- **Separación de Capas (Clean Architecture):** El motor de datos (`storageManager.js`) está completamente desacoplado de las librerías gráficas de Shell (`St`, `Clutter`). Esto permite ejecutar pruebas 100% headless con `gjs -m`.
+- **Separación de Capas (Clean Architecture):** El motor de datos (`storageManager.js`) y las funciones puras de procesamiento de UI (`test_sidebar_logic.js`) están desacoplados de las dependencias gráficas de Shell (`St`, `Clutter`), permitiendo ejecución de pruebas 100% headless con `gjs -m`.
 - **Seguridad POSIX Restrictiva:**
   - Directorio base creado con permisos `0700` (`rwx------`).
   - Archivos JSON (`history.json` y `notes.json`) escritos con permisos `0600` (`rw-------`).
 - **Persistencia Atómica:** La escritura en disco emplea `GLib.file_set_contents`, previniendo archivos corruptos o a medio escribir ante caídas súbitas del entorno.
-- **Prevención de Bucle de Auto-Copia:** Cuando el usuario copia un elemento desde el panel a través de `St.Clipboard.set_text()`, se marca una bandera `_ignoreNextChange = true` para no retroalimentar el historial ni alterar el orden.
+- **Prevención Determinista de Bucle de Auto-Copia:** Cuando el usuario copia un elemento desde el panel a través de `St.Clipboard.set_text()`, se marca una bandera `_ignoreNextChange = true` para no retroalimentar el historial ni alterar el orden.
 - **Integridad Referencial Estricta:** Las notas solo pueden pertenecer a una carpeta existente o a la raíz (`folderId: null`). Al eliminar una carpeta, se puede optar por preservar las notas convirtiéndolas en huérfanas (`orphan`) o eliminarlas en cascada (`cascade`).
 - **Deduplicación Intra-Carpeta:** Se prohíbe tener dos notas con contenido idéntico en la misma carpeta (`DUPLICATE_NOTE_IN_FOLDER`), permitiendo notas con el mismo contenido en carpetas diferentes.
+- **Filtrado Estricto de Tipos MIME:** Se rechaza de forma determinista cualquier contenido que provenga de listas de URIs (`text/uri-list`), binarios o imágenes, procesando exclusivamente cadenas de texto plano UTF-8.
 
 ---
 

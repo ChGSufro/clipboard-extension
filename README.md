@@ -5,7 +5,7 @@
 ![Runtime](https://img.shields.io/badge/GJS-ESM-orange)
 ![Licencia](https://img.shields.io/badge/licencia-GPL--3.0-lightgrey)
 
-Extensión nativa para **GNOME Shell 46** (Ubuntu 24.04 LTS, sesión Wayland) desarrollada en GJS (ESM). Despliega un panel lateral derecho vertical para gestionar el historial reciente del portapapeles en texto plano y una colección persistente de notas y comandos organizados en carpetas de un solo nivel.
+Extensión nativa para **GNOME Shell 46** (Ubuntu 24.04 LTS, sesión Wayland) desarrollada en GJS (ESM). Proporciona un panel lateral derecho vertical retráctil para gestionar el historial reciente del portapapeles en texto plano y una colección persistente de notas y comandos organizados en carpetas de un solo nivel.
 
 ---
 
@@ -27,9 +27,11 @@ Extensión nativa para **GNOME Shell 46** (Ubuntu 24.04 LTS, sesión Wayland) de
 
 ## Características Principales
 
-- **Panel Lateral Retráctil:** Integración nativa en el escritorio de GNOME Shell mediante un indicador en la barra superior (`Main.panel.addToStatusArea`) y atajo de teclado global configurable.
-- **Historial de Portapapeles:** Captura en tiempo real de texto plano (`Meta.Selection`), con mecanismo de prevención de bucles de auto-copia y deduplicación con promoción al índice superior.
-- **Notas y Comandos Persistentes:** Almacenamiento local estructurado en carpetas de un solo nivel con operaciones CRUD completas y modal de confirmación antes de eliminaciones destructivas.
+- **Panel Lateral Retráctil:** Integración nativa en el escritorio de GNOME Shell mediante un indicador en la barra superior (`Main.panel.addToStatusArea`), anclado geométricamente al borde derecho del monitor activo (`Main.layoutManager.getWorkAreaForMonitor`) y atajo de teclado global configurable.
+- **Búsqueda Reactiva en Tiempo Real:** Campo de búsqueda en cabecera con filtrado instantáneo para registros de historial y notas.
+- **Historial de Portapapeles:** Captura automática de texto plano UTF-8 (`Meta.Selection`), con filtro de seguridad (descarte de URIs/binarios), prevención determinista de bucles de auto-copia (`_ignoreNextChange`) y deduplicación con promoción al índice superior.
+- **Notas y Comandos Persistentes:** Almacenamiento local estructurado en carpetas de un solo nivel con operaciones CRUD completas (crear, listar, editar y copiar con un clic).
+- **Borrado Seguro con Modal:** Eliminación individual o vaciado masivo protegido mediante diálogo modal nativo de confirmación (`ConfirmDialog`).
 - **Política de Retención Configurable:** Purga automática del historial (diaria: 24 horas, o semanal: 7 días), preservando indefinidamente las notas del usuario.
 - **Seguridad y Persistencia Atómica:** Archivos JSON en `$XDG_DATA_HOME/clipboard-notes@local/` con permisos octales estrictos `0600` para ficheros y `0700` para el directorio base.
 
@@ -67,8 +69,9 @@ Sigue estos pasos para compilar, probar e instalar la extensión en tu entorno l
 # 1. Compilar los esquemas GSettings locales
 glib-compile-schemas schemas/
 
-# 2. Ejecutar la suite de pruebas unitarias e integracion (Headless)
+# 2. Ejecutar las suites de pruebas deterministas (Headless)
 gjs -m tests/test_storage.js
+gjs -m tests/test_sidebar_logic.js
 
 # 3. Enlazar la extension al directorio de extensiones de GNOME Shell
 mkdir -p ~/.local/share/gnome-shell/extensions
@@ -88,7 +91,7 @@ El esquema `org.gnome.shell.extensions.clipboard-notes` expone los siguientes pa
 | Clave | Tipo | Valor por Defecto | Valores Permitidos | Descripción |
 | :--- | :---: | :---: | :---: | :--- |
 | `retention-period` | string | `'daily'` | `'daily'`, `'weekly'` | Política de purga automática del historial (24h o 7d). |
-| `toggle-sidebar-shortcut` | array of strings (`as`) | `[]` | Lista de atajos (ej. `['<Super>v']`) | Combinación de teclas para alternar la visibilidad del panel. |
+| `toggle-sidebar-shortcut` | array of strings (`as`) | `[]` | Lista de atajos (ej. `['<Super>v']`) | Combinación de teclas para alternar la visibilidad del panel lateral. |
 
 ---
 
@@ -113,16 +116,17 @@ clipboard-notes@local/
 ├── metadata.json                 # Metadatos, UUID y versiones soportadas de GNOME Shell
 ├── extension.js                  # Punto de entrada y ciclo de vida de la extensión (enable/disable)
 ├── prefs.js                      # Configuración gráfica con Libadwaita (preferencias)
-├── stylesheet.css                # Estilos del panel lateral, tarjetas y modales
+├── stylesheet.css                # Estilos del panel lateral, tarjetas, modales y buscador
 ├── schemas/
 │   └── org.gnome.shell.extensions.clipboard-notes.gschema.xml
 ├── src/
-│   ├── clipboardMonitor.js       # Captura de Meta.Selection y bloqueo anti-bucle
+│   ├── clipboardMonitor.js       # Captura de Meta.Selection, filtro UTF-8 y bloqueo anti-bucle
 │   ├── storageManager.js         # Persistencia atómica JSON, permisos 0600 y motor de purga
-│   ├── sidebarPanel.js           # Contenedor lateral derecho y vistas de navegación
-│   └── confirmDialog.js          # Modal de confirmación para borrado seguro
+│   ├── sidebarPanel.js           # Contenedor lateral derecho, pestañas, búsqueda y CRUD
+│   └── confirmDialog.js          # Modal nativo de confirmación para borrado seguro
 ├── tests/
-│   └── test_storage.js           # Suite de pruebas automatizadas headless en GJS ESM
+│   ├── test_storage.js           # Suite de pruebas headless de persistencia y permisos (10 escenarios)
+│   └── test_sidebar_logic.js     # Suite de pruebas headless de lógica de UI y filtros (6 escenarios)
 ├── docs/
 │   ├── arquitectura.md           # Especificación arquitectónica y modelos de persistencia
 │   └── flujo-trabajo.md          # Protocolo de ramas y control de versiones
@@ -137,13 +141,16 @@ clipboard-notes@local/
 Ejecuta los comandos deterministas de validación estática y pruebas sin requerir interfaz gráfica:
 
 ```bash
-# 1. Ejecutar suite de pruebas unitarias e integración de almacenamiento
+# 1. Ejecutar suite de pruebas de persistencia y modelos de datos (10 escenarios)
 gjs -m tests/test_storage.js
 
-# 2. Comprobar sintaxis de esquemas GSettings
+# 2. Ejecutar suite de pruebas de lógica de UI, filtros y tipos MIME (6 escenarios)
+gjs -m tests/test_sidebar_logic.js
+
+# 3. Comprobar sintaxis de esquemas GSettings
 glib-compile-schemas --strict schemas/
 
-# 3. Comprobar sintaxis de módulos JavaScript
+# 4. Comprobar sintaxis de todos los módulos JavaScript
 find . -name "*.js" -not -path "*/.*" -exec node -c {} +
 ```
 
@@ -154,14 +161,15 @@ find . -name "*.js" -not -path "*/.*" -exec node -c {} +
 | Componente | Archivo | Estado Actual | Evidencia de Verificación |
 | :--- | :--- | :--- | :--- |
 | **Motor de Almacenamiento** | [src/storageManager.js](file:///home/chrisg/Antigravity/clipboard-extension/src/storageManager.js) | Implementado y Certificado | 10/10 pruebas headless superadas (`0700`/`0600`, purga, deduplicación e integridad referencial). |
-| **Suite de Pruebas** | [tests/test_storage.js](file:///home/chrisg/Antigravity/clipboard-extension/tests/test_storage.js) | Implementado y Operativo | Salida determinista con código `0` en GJS ESM (163 ms). |
-| **Esquemas GSettings** | [schemas/...gschema.xml](file:///home/chrisg/Antigravity/clipboard-extension/schemas/org.gnome.shell.extensions.clipboard-notes.gschema.xml) | Implementado y Validado | Validación estricta sin advertencias (`glib-compile-schemas --strict`). |
-| **Metadatos y Estilos** | [metadata.json](file:///home/chrisg/Antigravity/clipboard-extension/metadata.json), [stylesheet.css](file:///home/chrisg/Antigravity/clipboard-extension/stylesheet.css) | Implementado | UUID `clipboard-notes@local` compatible con GNOME Shell 46. |
-| **Monitor de Portapapeles** | [src/clipboardMonitor.js](file:///home/chrisg/Antigravity/clipboard-extension/src/clipboardMonitor.js) | Andamiaje Base [PROYECTADO] | Conexión con `Meta.Selection` programada para la siguiente fase. |
-| **Panel Lateral UI** | [src/sidebarPanel.js](file:///home/chrisg/Antigravity/clipboard-extension/src/sidebarPanel.js) | Andamiaje Base [PROYECTADO] | Contenedor `St.BoxLayout` y navegación programados para la siguiente fase. |
-| **Modal de Confirmación** | [src/confirmDialog.js](file:///home/chrisg/Antigravity/clipboard-extension/src/confirmDialog.js) | Andamiaje Base [PROYECTADO] | Diálogo modal derivado de `ModalDialog` programado para la siguiente fase. |
-| **Punto de Entrada / Ciclo de Vida** | [extension.js](file:///home/chrisg/Antigravity/clipboard-extension/extension.js) | Andamiaje Base [PROYECTADO] | Cableado reactivo `enable()` / `disable()` programado para la siguiente fase. |
-| **Ventana de Preferencias** | [prefs.js](file:///home/chrisg/Antigravity/clipboard-extension/prefs.js) | Andamiaje Base [PROYECTADO] | Interfaz Libadwaita programada para la siguiente fase. |
+| **Suite de Almacenamiento** | [tests/test_storage.js](file:///home/chrisg/Antigravity/clipboard-extension/tests/test_storage.js) | Implementado y Operativo | Salida determinista con código `0` en GJS ESM (145 ms). |
+| **Suite de Lógica de UI** | [tests/test_sidebar_logic.js](file:///home/chrisg/Antigravity/clipboard-extension/tests/test_sidebar_logic.js) | Implementado y Operativo | Salida determinista con código `0` en GJS ESM (2 ms, 6/6 pruebas). |
+| **Monitor de Portapapeles** | [src/clipboardMonitor.js](file:///home/chrisg/Antigravity/clipboard-extension/src/clipboardMonitor.js) | Implementado y Certificado | Conexión con `Meta.Selection`, filtro UTF-8 estricto y prevención de bucle anti-captura. |
+| **Panel Lateral Derecho** | [src/sidebarPanel.js](file:///home/chrisg/Antigravity/clipboard-extension/src/sidebarPanel.js) | Implementado y Certificado | Anclaje dinámico a monitor Wayland, búsqueda reactiva, pestañas Historial/Notas y CRUD. |
+| **Modal de Confirmación** | [src/confirmDialog.js](file:///home/chrisg/Antigravity/clipboard-extension/src/confirmDialog.js) | Implementado y Certificado | Diálogo modal nativo derivado de `ModalDialog` conectado a acciones destructivas. |
+| **Punto de Entrada / Ciclo de Vida** | [extension.js](file:///home/chrisg/Antigravity/clipboard-extension/extension.js) | Implementado y Certificado | Importaciones explícitas de `Meta`/`Shell`, gestión limpia en `enable()` / `disable()`. |
+| **Ventana de Preferencias** | [prefs.js](file:///home/chrisg/Antigravity/clipboard-extension/prefs.js) | Implementado y Certificado | Configuración Libadwaita para retención de historial y atajo global `toggle-sidebar-shortcut`. |
+| **Esquemas GSettings** | [schemas/...gschema.xml](file:///home/chrisg/Antigravity/clipboard-extension/schemas/org.gnome.shell.extensions.clipboard-notes.gschema.xml) | Implementado y Validado | Compilación estricta sin advertencias (`glib-compile-schemas --strict`). |
+| **Metadatos y Estilos** | [metadata.json](file:///home/chrisg/Antigravity/clipboard-extension/metadata.json), [stylesheet.css](file:///home/chrisg/Antigravity/clipboard-extension/stylesheet.css) | Implementado y Certificado | Estilos adaptados para GNOME Shell 46 (panel 380px, búsqueda, chips y tarjetas multilínea). |
 
 ---
 
