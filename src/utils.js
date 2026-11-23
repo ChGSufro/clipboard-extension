@@ -34,6 +34,13 @@ export function truncateText(text, maxLines = 3, maxChars = 200) {
     return isTruncated ? `${res}...` : res;
 }
 
+export function deriveNoteTitleFromContent(content) {
+    if (!content || typeof content !== 'string') return '';
+    const firstLine = content.split('\n')[0].trim();
+    if (!firstLine) return '';
+    return firstLine.length > 40 ? `${firstLine.slice(0, 37)}...` : firstLine;
+}
+
 export function isAcceptableMimeType(mimetypes) {
     if (!Array.isArray(mimetypes) || mimetypes.length === 0) return false;
     for (const m of mimetypes) {
