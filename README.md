@@ -73,12 +73,12 @@ glib-compile-schemas schemas/
 gjs -m tests/test_storage.js
 gjs -m tests/test_sidebar_logic.js
 
-# 3. Enlazar la extension al directorio de extensiones de GNOME Shell
-mkdir -p ~/.local/share/gnome-shell/extensions
-ln -s "$(pwd)" ~/.local/share/gnome-shell/extensions/clipboard-notes@local
+# 3. Empaquetar e instalar formalmente la extensión (sin enlaces simbólicos)
+gnome-extensions pack --extra-source=src --schema=schemas/org.gnome.shell.extensions.clipboard-notes.gschema.xml --force -o /tmp .
+gnome-extensions install -f /tmp/clipboard-notes@local.shell-extension.zip
 
-# 4. En Wayland, cerrar sesion e iniciar nuevamente para registrar la extension
-# 5. Habilitar la extension
+# 4. En Wayland, cerrar sesión e iniciar nuevamente para registrar la extensión en el compositor
+# 5. Habilitar la extensión
 gnome-extensions enable clipboard-notes@local
 ```
 
