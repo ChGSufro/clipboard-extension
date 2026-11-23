@@ -1,95 +1,121 @@
-# Guía de Contribución y Desarrollo
+# Guía de Contribución: Clipboard & Notes Sidebar (`clipboard-notes@local`)
 
-Este documento establece las políticas de desarrollo, control de versiones, estándares de codificación y criterios de integración para el proyecto **Clipboard & Notes Sidebar**.
+Esta guía establece los estándares técnicos, convenciones y flujos de trabajo acordados para colaborar en el desarrollo de la extensión **Clipboard & Notes Sidebar** para GNOME Shell 46.
 
 ---
 
-## 1. Topología de Ramas y Restricciones de Integración
+## Contenido
 
-El repositorio opera bajo un modelo adaptado de GitFlow simplificado con dos ramas principales y ramas efímeras de trabajo:
+- [1. Gestión de Requerimientos e Issues](#1-gestión-de-requerimientos-e-issues)
+- [2. Configuración del Entorno Local](#2-configuración-del-entorno-local)
+- [3. Estándares Transversales de Codificación](#3-estándares-transversales-de-codificación)
+- [4. Nomenclatura de Ramas y Trabajo Colaborativo](#4-nomenclatura-de-ramas-y-trabajo-colaborativo)
+- [5. Commits Convencionales](#5-commits-convencionales)
+- [6. Pruebas y Documentación](#6-pruebas-y-documentación)
+- [7. Reglas de Integración (Pull Requests)](#7-reglas-de-integración-pull-requests)
 
+---
+
+## 1. Gestión de Requerimientos e Issues
+
+Antes de iniciar cualquier desarrollo, verifica la especificación técnica en [.agents/SPEC.md](file:///home/chrisg/Antigravity/clipboard-extension/.agents/SPEC.md) o el requerimiento asociado para evitar desviaciones y asegurar trazabilidad exacta (Zero-Drift).
+
+- **Idioma:** Documentación y especificaciones redactadas en **español**.
+- **Reporte de Errores:** Debe incluir pasos exactos de reproducción, comportamiento esperado vs. obtenido, logs relevantes (`journalctl /usr/bin/gnome-shell`) y versión de GNOME Shell.
+- **Nuevas Funcionalidades:** Debe describir el problema de usuario, criterios de aceptación verificables y fronteras de Anti-Scope antes de comenzar la implementación.
+
+---
+
+## 2. Configuración del Entorno Local
+
+1. **Clonar repositorio y preparar entorno:**
+   ```bash
+   git clone <url-del-repositorio>
+   cd clipboard-extension
+   ```
+2. **Compilar esquemas GSettings locales:**
+   ```bash
+   glib-compile-schemas schemas/
+   ```
+3. **Verificar el estado base mediante la suite de pruebas:**
+   Ejecuta la suite determinista para confirmar que la capa de persistencia opera con código de salida 0:
+   ```bash
+   gjs -m tests/test_storage.js
+   ```
+
+---
+
+## 3. Estándares Transversales de Codificación
+
+### 3.1 Idioma
+- **Código fuente:** En **inglés** (archivos, módulos, funciones, variables, clases, métodos y nombres de tests).
+- **Documentación y comentarios:** En **español**. Los comentarios deben aportar contexto sobre decisiones de arquitectura o restricciones de GNOME Shell (ej. Wayland vs X11); se prohíbe comentar obviedades.
+
+### 3.2 Calidad y Formato
+- **Validación sintáctica:**
+  ```bash
+  find . -name "*.js" -not -path "*/.*" -exec node -c {} +
+  ```
+- **Diseño modular:** Funciones atómicas (SRP), preferentemente menores a 50 líneas y baja complejidad ciclomática.
+- **Seguridad POSIX:** Toda manipulación de ficheros en `$XDG_DATA_HOME` debe forzar permisos `0700` para carpetas y `0600` para archivos JSON.
+
+---
+
+## 4. Nomenclatura de Ramas y Trabajo Colaborativo
+
+El proyecto utiliza un flujo adaptado con ramas principales protegidas y ramas efímeras de trabajo:
+
+### 4.1 Ramas Principales
+- `main`: Rama de producción estable. Prohibido realizar commits directos tras la semilla inicial (bloqueado por hook `pre-commit`).
+- `develop`: Rama base activa para integración continua de funcionalidades y pruebas consolidadas.
+
+### 4.2 Ramas Efímeras de Trabajo
+Toda modificación debe nacer a partir de `develop`:
+```text
+<tipo>/<descripcion-corta>
 ```
-[main] (Tronco protegido / Solo releases estables)
-  ^
-  | (Merge restringido y validado)
-[develop] (Rama activa de integración continua)
-  ^
-  | (Merge tras completar propósito y verificación)
-[feat/*, fix/*, chore/*, refactor/*] (Ramas efímeras de trabajo)
-```
+*(Ejemplos: `feat/clipboard-monitor`, `feat/sidebar-ui`, `fix/internal-copy-loop`, `chore/schemas-update`).*
 
-### Reglas de Ramificación:
-1. **Rama `main` (Tronco Protegido):**
-   - Prohibido realizar commits directos sobre `main`.
-   - Únicamente recibe integraciones validadas provenientes de `develop` mediante Pull Requests o merges de versión estable.
-2. **Rama `develop` (Integración):**
-   - Prohibido desarrollar directamente sobre `develop`.
-   - Actúa como base común para iniciar ramas de trabajo y como destino final de integración.
-3. **Ramas Efímeras de Trabajo:**
-   - Todo desarrollo, corrección o refactorización debe nacer en una rama efímera creada a partir de `develop`:
-     - Nuevas características: `feat/<nombre-descriptivo>`
-     - Corrección de anomalías: `fix/<nombre-descriptivo>`
-     - Mantenimiento y configuración: `chore/<nombre-descriptivo>`
-     - Refactorizaciones sin cambio de comportamiento: `refactor/<nombre-descriptivo>`
-4. **Criterio Estricto de Integración:**
-   - Una rama efímera solo se integrará en `develop` cuando:
-     - El objetivo técnico declarado en su alcance esté completamente implementado.
-     - Se hayan ejecutado y superado satisfactoriamente las compuertas de verificación y pruebas deterministas.
-     - El árbol de trabajo esté libre de artefactos temporales y archivos no rastreados.
+- **Tipos de ramas:** `feat/`, `fix/`, `refactor/`, `test/`, `docs/`, `chore/`.
+
+> **Aislamiento en Git Worktrees:** Para tareas agénticas o desarrollo aislado sin alterar la rama activa del usuario:
+> ```bash
+> git worktree add .agents/worktrees/<slug-rama> -b <tipo>/<slug-rama>
+> ```
+> El directorio `.agents/worktrees/` se encuentra estrictamente excluido en `.gitignore`. Al concluir y validar, el worktree se desmantela con `git worktree remove`.
 
 ---
 
-## 2. Convención de Idiomas
+## 5. Commits Convencionales
 
-Para garantizar consistencia y mantenibilidad:
+Se establece el estándar [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) en texto plano sobrio:
 
-- **Código Fuente en Inglés:**
-  - Todos los identificadores (nombres de variables, constantes, funciones, métodos, clases e interfaces) deben escribirse en inglés.
-  - Los nombres de archivos y rutas de código deben estar en inglés (`clipboardMonitor.js`, `storageManager.js`, etc.).
-  - Los comentarios internos y técnicos dentro del código deben redactarse en inglés.
-- **Documentación en Español:**
-  - Toda la documentación técnica, guías de usuario, manuales de arquitectura y especificaciones funcionales (`README.md`, `docs/*`, etc.) deben redactarse íntegramente en español.
-- **Mensajes de Commit en Español:**
-  - Todos los mensajes de commit deben formularse en español respetando el estándar Conventional Commits.
-
----
-
-## 3. Estándar de Mensajes de Commit
-
-Los mensajes de commit deben cumplir estrictamente el estándar **Conventional Commits**, sin caracteres ideográficos ni emojis, formulados en minúsculas y sin punto final en la primera línea.
-
-### Estructura:
 ```text
 <tipo>(<alcance-opcional>): <descripción concisa en español>
 
-[cuerpo explicativo opcional en español]
+[Cuerpo explicativo opcional detallando el motivo y contexto técnico]
 ```
 
-### Tipos Permitidos:
-- `feat`: Nueva funcionalidad o componente.
-- `fix`: Corrección de un fallo o error en el código.
-- `docs`: Modificaciones o adiciones en documentación.
-- `style`: Formateo de código sin alteración de lógica (espacios, comas, etc.).
-- `refactor`: Refactorización de código sin añadir funcionalidades ni corregir errores.
-- `perf`: Mejoras de rendimiento.
-- `test`: Creación o modificación de suites de pruebas.
-- `build`: Cambios que afectan el empaquetado o dependencias externas.
-- `ci`: Cambios en la configuración de integración continua.
-- `chore`: Tareas de mantenimiento, configuración o herramientas auxiliares.
-
-### Ejemplos Válidos:
-- `feat(storage): implementar persistencia atómica con permisos 0600`
-- `fix(monitor): corregir bucle al sincronizar texto interno`
-- `docs: actualizar arquitectura con flujo de retención`
-- `chore: configurar esquemas gsettings iniciales`
+- **Tipos autorizados:** `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`, `build`, `ci`.
+- **Sobriedad Técnica:** Queda estrictamente prohibido el uso de emojis o shortcodes decorativos (`:sparkles:`, `:bug:`, etc.) en mensajes de commit o descripciones técnicas.
 
 ---
 
-## 4. Higiene y Protocolo Step-Commit
+## 6. Pruebas y Documentación
 
-1. **Aislamiento de Entorno Operativo:**
-   - Prohibido comitear cualquier archivo o subdirectorio perteneciente a `.agents/`.
-   - `.agents/` debe mantenerse estrictamente listado en `.gitignore`.
-2. **Commits Atómicos (Step-Commit):**
-   - Agrupar los cambios en commits pequeños, cohesivos e independientes por capa lógica (no realizar commits masivos que mezclen múltiples responsabilidades).
-   - Máximo de 5 archivos y 300 líneas de diff por commit estándar para mantener trazabilidad granular.
+- **Pruebas deterministas:** Toda nueva funcionalidad de almacenamiento o modelo debe contar con cobertura en `tests/test_storage.js` u otros arneses headless.
+- **Anti-False Green:** Prohibido silenciar excepciones en bloques `catch` devolviendo mocks o fixtures fijas en código de producción.
+- **Actualización documental:** Si un cambio altera la estructura de archivos, esquemas GSettings o contratos de persistencia, se debe actualizar obligatoriamente el [README.md](file:///home/chrisg/Antigravity/clipboard-extension/README.md) y [docs/arquitectura.md](file:///home/chrisg/Antigravity/clipboard-extension/docs/arquitectura.md).
+
+---
+
+## 7. Reglas de Integración (Pull Requests)
+
+Toda integración se realiza hacia la rama base `develop`.
+
+- **Criterio Estricto de Integración:** Una rama de trabajo solo se fusiona en `develop` cuando:
+  1. Su propósito técnico está 100% completado.
+  2. La suite de pruebas headless ejecuta con código de salida `0` (`gjs -m tests/test_storage.js`).
+  3. Los esquemas compilan limpiamente (`glib-compile-schemas --strict schemas/`).
+  4. El árbol de trabajo está libre de archivos temporales o residuos en `.agents/`.
+- **Formato:** Títulos y cuerpos de PRs deben redactarse en texto plano formal sin emojis.
