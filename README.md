@@ -28,10 +28,13 @@ Extensión nativa para **GNOME Shell 46** (Ubuntu 24.04 LTS, sesión Wayland) de
 ## Características Principales
 
 - **Panel Lateral Retráctil:** Integración nativa en el escritorio de GNOME Shell mediante un indicador en la barra superior (`Main.panel.addToStatusArea`), anclado geométricamente al borde derecho del monitor activo (`Main.layoutManager.getWorkAreaForMonitor`) y atajo de teclado global configurable.
+- **Grabador Interactivo de Atajos:** Selector en preferencias Libadwaita con escucha interactiva de eventos de teclado (`Gtk.EventControllerKey`), compatibilidad total con teclas especiales y modificadores (`<Control>`, `<Alt>`, `<Super>`, `<Shift>`, Tab), botón de limpieza y normalizador heurístico automático.
 - **Búsqueda Reactiva en Tiempo Real:** Campo de búsqueda en cabecera con filtrado instantáneo para registros de historial y notas.
 - **Historial de Portapapeles:** Captura automática de texto plano UTF-8 (`Meta.Selection`), con filtro de seguridad (descarte de URIs/binarios), prevención determinista de bucles de auto-copia (`_ignoreNextChange`) y deduplicación con promoción al índice superior.
-- **Notas y Comandos Persistentes:** Almacenamiento local estructurado en carpetas de un solo nivel con operaciones CRUD completas (crear, listar, editar y copiar con un clic).
-- **Borrado Seguro con Modal:** Eliminación individual o vaciado masivo protegido mediante diálogo modal nativo de confirmación (`ConfirmDialog`).
+- **Notas y Comandos Persistentes:** Almacenamiento local estructurado en carpetas de un solo nivel con operaciones CRUD completas (crear, listar, editar y copiar con un clic), incluyendo soporte de edición multilínea en Clutter.
+- **Soporte Dinámico para Bloques Multilínea:** Detección de texto multilínea y caracteres extensos con truncado inicial a 3 líneas y botón interactivo de alternancia (`▼`/`▲`) para expandir y colapsar bloques de texto completos bajo demanda.
+- **Feedback Visual Inmediato al Copiar:** Indicador de confirmación reactivo al copiar con un clic, combinando resplandor visual verde en la tarjeta (`.clipboard-card-copied`), etiqueta temporal de estado ("✓ Copied to clipboard!") y notificación nativa OSD en el centro de pantalla (`Main.osdWindowManager`).
+- **Borrado Seguro con Modal:** Eliminación individual o vaciado masivo protegido mediante diálogo modal nativo de confirmación (`ConfirmDialog`), registrado formalmente como GType con `GObject.registerClass` y destrucción explícita de recursos.
 - **Política de Retención Configurable:** Purga automática del historial (diaria: 24 horas, o semanal: 7 días), preservando indefinidamente las notas del usuario.
 - **Seguridad y Persistencia Atómica:** Archivos JSON en `$XDG_DATA_HOME/clipboard-notes@local/` con permisos octales estrictos `0600` para ficheros y `0700` para el directorio base.
 
@@ -126,7 +129,7 @@ clipboard-notes@local/
 │   └── confirmDialog.js          # Modal nativo de confirmación para borrado seguro
 ├── tests/
 │   ├── test_storage.js           # Suite de pruebas headless de persistencia y permisos (10 escenarios)
-│   └── test_sidebar_logic.js     # Suite de pruebas headless de lógica de UI y filtros (6 escenarios)
+│   └── test_sidebar_logic.js     # Suite de pruebas headless de lógica de UI, filtros y atajos (7 escenarios)
 ├── docs/
 │   ├── arquitectura.md           # Especificación arquitectónica y modelos de persistencia
 │   └── flujo-trabajo.md          # Protocolo de ramas y control de versiones
@@ -144,7 +147,7 @@ Ejecuta los comandos deterministas de validación estática y pruebas sin requer
 # 1. Ejecutar suite de pruebas de persistencia y modelos de datos (10 escenarios)
 gjs -m tests/test_storage.js
 
-# 2. Ejecutar suite de pruebas de lógica de UI, filtros y tipos MIME (6 escenarios)
+# 2. Ejecutar suite de pruebas de lógica de UI, filtros, tipos MIME y atajos (7 escenarios)
 gjs -m tests/test_sidebar_logic.js
 
 # 3. Comprobar sintaxis de esquemas GSettings
@@ -162,12 +165,12 @@ find . -name "*.js" -not -path "*/.*" -exec node -c {} +
 | :--- | :--- | :--- | :--- |
 | **Motor de Almacenamiento** | [src/storageManager.js](file:///home/chrisg/Antigravity/clipboard-extension/src/storageManager.js) | Implementado y Certificado | 10/10 pruebas headless superadas (`0700`/`0600`, purga, deduplicación e integridad referencial). |
 | **Suite de Almacenamiento** | [tests/test_storage.js](file:///home/chrisg/Antigravity/clipboard-extension/tests/test_storage.js) | Implementado y Operativo | Salida determinista con código `0` en GJS ESM (145 ms). |
-| **Suite de Lógica de UI** | [tests/test_sidebar_logic.js](file:///home/chrisg/Antigravity/clipboard-extension/tests/test_sidebar_logic.js) | Implementado y Operativo | Salida determinista con código `0` en GJS ESM (2 ms, 6/6 pruebas). |
+| **Suite de Lógica de UI** | [tests/test_sidebar_logic.js](file:///home/chrisg/Antigravity/clipboard-extension/tests/test_sidebar_logic.js) | Implementado y Operativo | Salida determinista con código `0` en GJS ESM (3 ms, 7/7 pruebas, incluyendo normalización de aceleradores). |
 | **Monitor de Portapapeles** | [src/clipboardMonitor.js](file:///home/chrisg/Antigravity/clipboard-extension/src/clipboardMonitor.js) | Implementado y Certificado | Conexión con `Meta.Selection`, filtro UTF-8 estricto y prevención de bucle anti-captura. |
-| **Panel Lateral Derecho** | [src/sidebarPanel.js](file:///home/chrisg/Antigravity/clipboard-extension/src/sidebarPanel.js) | Implementado y Certificado | Anclaje dinámico a monitor Wayland, búsqueda reactiva, pestañas Historial/Notas y CRUD. |
-| **Modal de Confirmación** | [src/confirmDialog.js](file:///home/chrisg/Antigravity/clipboard-extension/src/confirmDialog.js) | Implementado y Certificado | Diálogo modal nativo derivado de `ModalDialog` conectado a acciones destructivas. |
+| **Panel Lateral Derecho** | [src/sidebarPanel.js](file:///home/chrisg/Antigravity/clipboard-extension/src/sidebarPanel.js) | Implementado y Certificado | Anclaje dinámico Wayland, búsqueda reactiva, feedback visual de copia (OSD + CSS), expander multilínea y CRUD. |
+| **Modal de Confirmación** | [src/confirmDialog.js](file:///home/chrisg/Antigravity/clipboard-extension/src/confirmDialog.js) | Implementado y Certificado | Diálogo modal nativo derivado de `ModalDialog` con registro GType (`GObject.registerClass`) y destrucción explícita. |
 | **Punto de Entrada / Ciclo de Vida** | [extension.js](file:///home/chrisg/Antigravity/clipboard-extension/extension.js) | Implementado y Certificado | Importaciones explícitas de `Meta`/`Shell`, gestión limpia en `enable()` / `disable()`. |
-| **Ventana de Preferencias** | [prefs.js](file:///home/chrisg/Antigravity/clipboard-extension/prefs.js) | Implementado y Certificado | Configuración Libadwaita para retención de historial y atajo global `toggle-sidebar-shortcut`. |
+| **Ventana de Preferencias** | [prefs.js](file:///home/chrisg/Antigravity/clipboard-extension/prefs.js) | Implementado y Certificado | Configuración Libadwaita con grabador interactivo `EventControllerKey` para teclas especiales/modificadores y retención. |
 | **Esquemas GSettings** | [schemas/...gschema.xml](file:///home/chrisg/Antigravity/clipboard-extension/schemas/org.gnome.shell.extensions.clipboard-notes.gschema.xml) | Implementado y Validado | Compilación estricta sin advertencias (`glib-compile-schemas --strict`). |
 | **Metadatos y Estilos** | [metadata.json](file:///home/chrisg/Antigravity/clipboard-extension/metadata.json), [stylesheet.css](file:///home/chrisg/Antigravity/clipboard-extension/stylesheet.css) | Implementado y Certificado | Estilos adaptados para GNOME Shell 46 (panel 380px, búsqueda, chips y tarjetas multilínea). |
 
