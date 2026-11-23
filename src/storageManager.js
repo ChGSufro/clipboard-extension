@@ -384,10 +384,16 @@ export class StorageManager {
         }
     }
 
+    setRetentionPeriod(retentionPeriod) {
+        this._retentionPeriod = retentionPeriod;
+        this.purgeOldHistory(this._retentionPeriod);
+    }
+
     _startPurgeTimer(retentionPeriod = 'daily') {
-        this.purgeOldHistory(retentionPeriod);
+        this._retentionPeriod = retentionPeriod;
+        this.purgeOldHistory(this._retentionPeriod);
         this._purgeTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 3600, () => {
-            this.purgeOldHistory(retentionPeriod);
+            this.purgeOldHistory(this._retentionPeriod);
             return GLib.SOURCE_CONTINUE;
         });
     }

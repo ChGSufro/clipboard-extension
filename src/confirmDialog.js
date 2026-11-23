@@ -46,7 +46,10 @@ export class ConfirmDialog extends ModalDialog.ModalDialog {
 
         this.addButton({
             label: 'Cancel',
-            action: () => this.close(),
+            action: () => {
+                this.close();
+                this.destroy();
+            },
             key: Clutter.KEY_Escape,
         });
 
@@ -57,6 +60,7 @@ export class ConfirmDialog extends ModalDialog.ModalDialog {
                 if (this._onConfirm) {
                     this._onConfirm();
                 }
+                this.destroy();
             },
         });
 

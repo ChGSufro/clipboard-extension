@@ -41,11 +41,28 @@ export default class ClipboardNotesExtension extends Extension {
 
         this._bindShortcuts();
         this._clipboardMonitor.start();
-        this._storageManager.initialize();
+
+        const retentionPeriod = this._settings.get_string('retention-period');
+        this._storageManager.initialize({
+            startTimer: true,
+            retentionPeriod,
+        });
+
+        this._retentionChangedId = this._settings.connect('changed::retention-period', () => {
+            if (this._storageManager) {
+                const newPeriod = this._settings.get_string('retention-period');
+                this._storageManager.setRetentionPeriod(newPeriod);
+            }
+        });
     }
 
     disable() {
         this._unbindShortcuts();
+
+        if (this._retentionChangedId && this._settings) {
+            this._settings.disconnect(this._retentionChangedId);
+            this._retentionChangedId = 0;
+        }
 
         if (this._clipboardMonitor) {
             this._clipboardMonitor.stop();
