@@ -1,4 +1,4 @@
-import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extension/prefs.js';
+import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 

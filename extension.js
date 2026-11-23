@@ -25,7 +25,7 @@ export default class ClipboardNotesExtension extends Extension {
             clipboardMonitor: this._clipboardMonitor,
         });
 
-        this._indicator = new PanelMenu.Button(0.0, 'ClipboardNotesIndicator', false);
+        this._indicator = new PanelMenu.Button(0.0, 'ClipboardNotesIndicator', true);
         const icon = new St.Icon({
             icon_name: 'edit-paste-symbolic',
             style_class: 'system-status-icon',
