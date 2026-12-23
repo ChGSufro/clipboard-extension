@@ -16,6 +16,7 @@ export default class ClipboardNotesExtension extends Extension {
         this._storageManager = new StorageManager();
         this._clipboardMonitor = new ClipboardMonitor({
             storageManager: this._storageManager,
+            onItemCaptured: () => this._handleDataChanged(),
         });
 
         this._sidebarPanel = new SidebarPanel({
@@ -23,14 +24,27 @@ export default class ClipboardNotesExtension extends Extension {
             settings: this._settings,
             storageManager: this._storageManager,
             clipboardMonitor: this._clipboardMonitor,
+            onDataChanged: () => this._updateIndicatorCount(),
         });
 
         this._indicator = new PanelMenu.Button(0.0, 'ClipboardNotesIndicator', true);
-        const icon = new St.Icon({
+        const indicatorBox = new St.BoxLayout({
+            style_class: 'clipboard-panel-indicator',
+            vertical: false,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        indicatorBox.add_child(new St.Icon({
             icon_name: 'edit-paste-symbolic',
             style_class: 'system-status-icon',
+        }));
+        this._countLabel = new St.Label({
+            text: '0',
+            style_class: 'clipboard-panel-count',
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
         });
-        this._indicator.add_child(icon);
+        indicatorBox.add_child(this._countLabel);
+        this._indicator.add_child(indicatorBox);
 
         this._indicator.connect('button-press-event', () => {
             this._sidebarPanel.toggle();
@@ -47,11 +61,13 @@ export default class ClipboardNotesExtension extends Extension {
             startTimer: true,
             retentionPeriod,
         });
+        this._updateIndicatorCount();
 
         this._retentionChangedId = this._settings.connect('changed::retention-period', () => {
             if (this._storageManager) {
                 const newPeriod = this._settings.get_string('retention-period');
                 this._storageManager.setRetentionPeriod(newPeriod);
+                this._handleDataChanged();
             }
         });
     }
@@ -78,6 +94,7 @@ export default class ClipboardNotesExtension extends Extension {
             this._indicator.destroy();
             this._indicator = null;
         }
+        this._countLabel = null;
 
         if (this._storageManager) {
             this._storageManager.cleanup();
@@ -85,6 +102,18 @@ export default class ClipboardNotesExtension extends Extension {
         }
 
         this._settings = null;
+    }
+
+    _handleDataChanged() {
+        this._updateIndicatorCount();
+        this._sidebarPanel?.refresh();
+    }
+
+    _updateIndicatorCount() {
+        if (!this._countLabel || !this._storageManager) return;
+        const count = this._storageManager.getHistory().length;
+        this._countLabel.text = String(count);
+        this._countLabel.visible = count > 0;
     }
 
     _bindShortcuts() {

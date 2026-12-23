@@ -1,200 +1,364 @@
-/* Base stylesheet for clipboard-notes@local GNOME Shell extension (GNOME 46) */
+/* Redesigned stylesheet for clipboard-notes@local (GNOME Shell 46 St CSS) */
+
+.clipboard-panel-indicator {
+    spacing: 5px;
+    padding: 0 4px;
+}
+
+.clipboard-panel-count {
+    font-family: 'Ubuntu Sans', 'Ubuntu', 'Cantarell', sans-serif;
+    font-size: 9pt;
+    font-weight: bold;
+    color: #a7c8ff;
+    background-color: rgba(167, 200, 255, 0.16);
+    border: 1px solid rgba(167, 200, 255, 0.35);
+    border-radius: 999px;
+    padding: 0 6px;
+}
+
+.clipboard-backdrop {
+    background-color: rgba(11, 14, 20, 0.22);
+}
 
 .clipboard-sidebar-panel {
-    background-color: rgba(30, 30, 30, 0.98);
-    border-left: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: -4px 0 16px rgba(0, 0, 0, 0.5);
+    font-family: 'Ubuntu Sans', 'Ubuntu', 'Cantarell', sans-serif;
+    background-color: #191c22;
+    color: #e0e2eb;
+    border-left: 1px solid #414752;
+    box-shadow: -8px 0 28px rgba(0, 0, 0, 0.55);
     width: 380px;
 }
 
 .clipboard-sidebar-header {
-    padding: 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 14px 16px 12px 16px;
+    border-bottom: 1px solid rgba(65, 71, 82, 0.65);
+    spacing: 8px;
+}
+
+.clipboard-header-icon {
+    color: #a7c8ff;
 }
 
 .clipboard-title-label {
     font-weight: bold;
     font-size: 12pt;
-    color: #ffffff;
+    color: #e0e2eb;
 }
 
-.clipboard-close-button {
-    padding: 4px 8px;
+.clipboard-shortcut-badge {
+    font-family: 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
+    font-size: 8.5pt;
+    font-weight: bold;
+    color: #c1c6d4;
+    background-color: #272a30;
+    border: 1px solid #414752;
     border-radius: 6px;
-    color: #aaaaaa;
+    padding: 2px 6px;
 }
 
-.clipboard-close-button:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
-}
-
-.clipboard-search-entry {
-    margin: 8px 12px;
-    padding: 6px 10px;
+.clipboard-header-icon-btn {
+    padding: 6px;
     border-radius: 8px;
-    background-color: rgba(255, 255, 255, 0.08);
+    color: #c1c6d4;
+    transition-duration: 100ms;
+}
+
+.clipboard-header-icon-btn:hover {
+    background-color: #272a30;
+    color: #e0e2eb;
+}
+
+.clipboard-controls-section {
+    padding: 12px 16px 8px 16px;
+    spacing: 10px;
+}
+
+.clipboard-search-box {
+    background-color: #272a30;
+    border: 1px solid #414752;
+    border-radius: 8px;
+    padding: 2px 8px 2px 10px;
+    spacing: 6px;
+}
+
+.clipboard-search-box:focus-within {
+    border-color: #a7c8ff;
+}
+
+.clipboard-search-icon {
+    color: #a5acb9;
+}
+
+.clipboard-search-entry,
+.clipboard-search-entry:focus,
+.clipboard-search-entry:hover {
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    color: #e0e2eb;
+    caret-color: #a7c8ff;
+    selection-background-color: #a7c8ff;
+    selected-color: #003061;
+    font-size: 10pt;
+    padding: 6px 2px;
+}
+
+.clipboard-search-entry StLabel.hint-text,
+.clipboard-manual-entry StLabel.hint-text,
+.clipboard-folder-entry StLabel.hint-text,
+.clipboard-form-entry StLabel.hint-text,
+.clipboard-editor-entry-multiline StLabel.hint-text {
+    color: #b0b7c6;
+}
+
+.clipboard-search-hint {
+    font-family: 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
+    font-size: 8.5pt;
+    color: #a5acb9;
+    background-color: #32353b;
+    border-radius: 5px;
+    padding: 1px 6px;
+}
+
+.clipboard-search-clear-btn {
+    padding: 3px;
+    border-radius: 6px;
+    color: #c1c6d4;
+}
+
+.clipboard-search-clear-btn:hover {
+    background-color: #32353b;
     color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 .clipboard-tabs-box {
-    margin: 0 12px 8px 12px;
+    background-color: rgba(50, 53, 59, 0.72);
+    border: 1px solid #414752;
+    border-radius: 8px;
+    padding: 4px;
+    spacing: 4px;
 }
 
 .clipboard-tab-button {
-    padding: 6px 12px;
+    padding: 6px 10px;
     border-radius: 6px;
     font-weight: bold;
-    color: #cccccc;
-    margin-right: 6px;
+    font-size: 10pt;
+    color: #c1c6d4;
+    transition-duration: 100ms;
 }
 
-.clipboard-tab-button:checked,
-.clipboard-folder-chip:checked,
-.clipboard-add-button {
-    background-color: #3584e4;
-    color: #ffffff;
+.clipboard-tab-button:hover {
+    color: #e0e2eb;
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.clipboard-tab-button:checked {
+    background-color: #a7c8ff;
+    color: #003061;
+}
+
+.clipboard-content-box {
+    padding: 4px 16px 16px 16px;
+    spacing: 10px;
 }
 
 .clipboard-action-row,
 .clipboard-inline-form,
-.clipboard-note-actions-bar,
-.clipboard-folder-chips-box,
-.clipboard-folder-nav-bar {
-    margin: 4px 12px;
+.clipboard-folder-bar {
+    spacing: 8px;
 }
 
-.clipboard-folder-dropdown-btn {
-    background-color: rgba(255, 255, 255, 0.08);
+.clipboard-inline-form-wrap {
+    spacing: 4px;
+}
+
+.clipboard-meta-bar {
+    padding: 2px 2px 6px 2px;
+    border-bottom: 1px solid rgba(65, 71, 82, 0.5);
+    spacing: 8px;
+}
+
+.clipboard-meta-label {
+    font-size: 9pt;
+    font-weight: bold;
+    color: #c1c6d4;
+}
+
+.clipboard-btn-icon {
+    margin-right: 4px;
+}
+
+.clipboard-clear-link-btn {
+    padding: 3px 8px;
     border-radius: 6px;
-    padding: 5px 10px;
+    font-size: 9pt;
     font-weight: bold;
-    color: #cccccc;
-    margin-left: 6px;
+    color: #ffb4ab;
+    transition-duration: 100ms;
 }
 
-.clipboard-folder-dropdown-btn:hover {
-    background-color: rgba(255, 255, 255, 0.15);
-    color: #ffffff;
-}
-
-.clipboard-folder-dropdown-btn:checked {
-    background-color: rgba(53, 132, 228, 0.3);
-    color: #ffffff;
-    border: 1px solid #3584e4;
-}
-
-.clipboard-folder-dropdown-menu {
-    margin: 2px 12px 6px 12px;
-    padding: 6px;
-    background-color: rgba(36, 36, 36, 0.98);
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-}
-
-.clipboard-folder-menu-item {
-    padding: 6px 10px;
-    border-radius: 6px;
-    color: #dddddd;
-    font-size: 10pt;
-    margin: 2px 0;
-}
-
-.clipboard-folder-menu-item:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
-}
-
-.clipboard-folder-menu-item:checked {
-    background-color: #3584e4;
-    color: #ffffff;
-    font-weight: bold;
-}
-
-.clipboard-folder-select-row {
-    margin: 6px 0;
-}
-
-.clipboard-note-form-box .clipboard-folder-dropdown-btn {
-    margin-left: 0;
-}
-
-.clipboard-note-form-box .clipboard-folder-dropdown-menu {
-    margin: 4px 0 8px 0;
-}
-
-.clipboard-folder-select-label {
-    font-size: 10pt;
-    color: #aaaaaa;
-    margin-right: 8px;
-    font-weight: bold;
-}
-
-.clipboard-folder-select-chips {
-    margin: 2px 0;
+.clipboard-clear-link-btn:hover {
+    background-color: rgba(147, 0, 10, 0.45);
+    color: #ffdad6;
 }
 
 .clipboard-manual-entry,
 .clipboard-folder-entry,
 .clipboard-form-entry {
-    padding: 6px 8px;
-    border-radius: 6px;
-    background-color: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
+    padding: 7px 10px;
+    border-radius: 8px;
+    box-shadow: none;
+    background-color: #1d2026;
+    border: 1px solid #4c5463;
+    color: #e0e2eb;
+    caret-color: #a7c8ff;
+    selection-background-color: #a7c8ff;
+    selected-color: #003061;
+    font-size: 10pt;
 }
 
-.clipboard-form-entry-multiline {
-    padding: 8px 10px;
-    border-radius: 6px;
-    background-color: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
-    min-height: 80px;
+.clipboard-manual-entry:focus,
+.clipboard-folder-entry:focus,
+.clipboard-form-entry:focus {
+    border-color: #a7c8ff;
+    background-color: #22262e;
+    box-shadow: none;
 }
 
-.clipboard-add-button,
-.clipboard-clear-button,
-.clipboard-sm-button,
-.clipboard-del-folder-btn {
-    padding: 5px 10px;
-    border-radius: 6px;
+.clipboard-add-button {
+    background-color: #a7c8ff;
+    color: #003061;
+    border-radius: 8px;
+    padding: 6px 14px;
     font-weight: bold;
+    font-size: 9.5pt;
+    transition-duration: 100ms;
 }
 
-.clipboard-clear-button,
-.clipboard-sm-button {
-    background-color: rgba(255, 255, 255, 0.1);
-    color: #eeeeee;
+.clipboard-add-button:hover {
+    background-color: #bfd7ff;
 }
 
-.clipboard-del-folder-btn {
-    background-color: rgba(220, 50, 50, 0.25);
-    color: #ff8888;
+.clipboard-clear-button {
+    background-color: #272a30;
+    color: #e0e2eb;
+    border: 1px solid #414752;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-weight: bold;
+    font-size: 9.5pt;
+}
+
+.clipboard-clear-button:hover {
+    background-color: #32353b;
+}
+
+.clipboard-folder-nav-bar {
+    spacing: 6px;
+}
+
+.clipboard-folder-tab-btn {
+    padding: 6px 12px;
+    border-radius: 8px;
+    background-color: #272a30;
+    border: 1px solid #414752;
+    color: #d4d8e2;
+    font-size: 9.5pt;
+    font-weight: bold;
+    transition-duration: 100ms;
+}
+
+.clipboard-folder-tab-btn:hover {
+    background-color: #32353b;
+    color: #ffffff;
+}
+
+.clipboard-folder-tab-btn:checked {
+    background-color: #a7c8ff;
+    border-color: #a7c8ff;
+    color: #003061;
+}
+
+.clipboard-folder-icon-btn,
+.clipboard-del-folder-icon-btn {
+    padding: 6px;
+    border-radius: 8px;
+    background-color: #272a30;
+    border: 1px solid #414752;
+    color: #c1c6d4;
+}
+
+.clipboard-folder-icon-btn:hover {
+    background-color: #32353b;
+    color: #e0e2eb;
+}
+
+.clipboard-del-folder-icon-btn {
+    color: #ffb4ab;
+    border-color: rgba(255, 180, 171, 0.35);
+}
+
+.clipboard-del-folder-icon-btn:hover {
+    background-color: rgba(147, 0, 10, 0.45);
+    color: #ffdad6;
+}
+
+.clipboard-new-note-cta {
+    background-color: #2f476b;
+    color: #d6e4ff;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-weight: bold;
+    font-size: 10pt;
+    transition-duration: 100ms;
+}
+
+.clipboard-new-note-cta:hover {
+    background-color: #395580;
 }
 
 .clipboard-item-card,
-.clipboard-note-card,
-.clipboard-note-form-box {
-    background-color: rgba(255, 255, 255, 0.05);
-    border-radius: 8px;
-    padding: 8px 10px;
-    margin: 4px 12px;
-    border: 1px solid transparent;
-    transition-duration: 200ms;
+.clipboard-note-card {
+    background-color: #1d2026;
+    border: 1px solid #414752;
+    border-radius: 12px;
+    padding: 12px;
+    spacing: 8px;
 }
 
 .clipboard-item-card:hover,
 .clipboard-note-card:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.15);
+    background-color: #242830;
+    border-color: #565d6b;
 }
 
-/* Copy Animation and Visual Feedback */
+.clipboard-item-card-expanded {
+    border-color: rgba(167, 200, 255, 0.55);
+}
+
 .clipboard-card-copied {
-    background-color: rgba(46, 194, 126, 0.25) !important;
-    border-color: #2ec27e !important;
-    box-shadow: 0 0 8px rgba(46, 194, 126, 0.4);
+    background-color: #14532d !important;
+    border-color: #4ade80 !important;
+}
+
+.clipboard-copied-banner {
+    spacing: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(74, 222, 128, 0.35);
+}
+
+.clipboard-copied-icon,
+.clipboard-copied-banner-label {
+    color: #bbf7d0;
+    font-weight: bold;
+    font-size: 9.5pt;
+}
+
+.clipboard-copied-banner-time {
+    color: rgba(187, 247, 208, 0.8);
+    font-size: 8.5pt;
 }
 
 .clipboard-card-click-area {
@@ -203,104 +367,335 @@
     padding: 0;
 }
 
+.clipboard-code-block {
+    background-color: #141820;
+    border: 1px solid rgba(76, 84, 99, 0.8);
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+
+.clipboard-item-code {
+    font-family: 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
+    font-size: 9.5pt;
+    color: #e0e2eb;
+}
+
 .clipboard-item-content {
-    font-size: 10.5pt;
-    color: #eeeeee;
+    font-size: 10pt;
+    color: #e0e2eb;
 }
 
 .clipboard-item-content-expanded {
-    font-size: 10.5pt;
-    color: #ffffff;
-    line-height: 1.4;
-    padding: 4px 0;
+    font-size: 10pt;
+    color: #e0e2eb;
+}
+
+.clipboard-note-markdown {
+    font-family: 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
+    font-size: 9.5pt;
+    color: #a7c8ff;
+}
+
+.clipboard-card-footer {
+    border-top: 1px solid rgba(65, 71, 82, 0.5);
+    padding-top: 8px;
+    spacing: 6px;
+}
+
+.clipboard-card-meta {
+    font-size: 8.5pt;
+    font-weight: bold;
+    color: #a5acb9;
 }
 
 .clipboard-expand-btn {
-    padding: 2px 6px;
-    border-radius: 4px;
-    color: #3584e4;
-    font-size: 9pt;
-    margin-right: 4px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    color: #a7c8ff;
+    font-size: 8.5pt;
+    font-weight: bold;
 }
 
 .clipboard-expand-btn:hover {
-    background-color: rgba(53, 132, 228, 0.2);
+    background-color: #32353b;
 }
 
 .clipboard-history-note-btn {
-    padding: 2px 8px;
-    border-radius: 4px;
-    background-color: rgba(53, 132, 228, 0.15);
-    color: #3584e4;
-    font-size: 9pt;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background-color: #2f476b;
+    color: #d6e4ff;
+    font-size: 8.5pt;
+    font-weight: bold;
+}
+
+.clipboard-history-note-btn:hover {
+    background-color: #3b5885;
+}
+
+.clipboard-copy-btn {
+    padding: 3px 10px;
+    border-radius: 6px;
+    background-color: #32353b;
+    color: #e0e2eb;
+    font-size: 8.5pt;
     font-weight: bold;
     margin-right: 4px;
 }
 
-.clipboard-history-note-btn:hover {
-    background-color: #3584e4;
-    color: #ffffff;
+.clipboard-copy-btn:hover {
+    background-color: #414752;
 }
 
 .clipboard-item-delete-btn,
 .clipboard-sm-icon-btn {
-    padding: 2px 6px;
-    border-radius: 4px;
-    color: #888888;
+    padding: 4px 6px;
+    border-radius: 6px;
+    color: #c1c6d4;
 }
 
-.clipboard-item-delete-btn:hover,
 .clipboard-sm-icon-btn:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
+    background-color: #32353b;
+    color: #e0e2eb;
 }
 
-.clipboard-folder-chip {
-    padding: 4px 10px;
-    border-radius: 12px;
-    background-color: rgba(255, 255, 255, 0.08);
-    color: #cccccc;
-    font-size: 9.5pt;
-    margin-right: 6px;
+.clipboard-item-delete-btn:hover {
+    background-color: rgba(147, 0, 10, 0.4);
+    color: #ffb4ab;
+}
+
+.clipboard-note-header {
+    spacing: 8px;
 }
 
 .clipboard-note-title {
     font-weight: bold;
-    font-size: 11pt;
+    font-size: 10.5pt;
+    color: #e0e2eb;
+}
+
+.clipboard-folder-pill {
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 8.5pt;
+    font-weight: bold;
+}
+
+.clipboard-folder-pill-neutral {
+    background-color: #32353b;
+    color: #c1c6d4;
+}
+
+.clipboard-folder-pill-secondary {
+    background-color: #2f476b;
+    color: #d6e4ff;
+}
+
+.clipboard-folder-pill-tertiary {
+    background-color: #d77915;
+    color: #2f1500;
+}
+
+.clipboard-editor-dialog {
+    width: 620px;
+    background-color: #191c22;
+    border-radius: 16px;
+    padding: 20px;
+    border: 1px solid #4c5463;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    color: #e0e2eb;
+}
+
+.clipboard-editor-dialog .modal-dialog-content-box,
+.clipboard-confirm-dialog .modal-dialog-content-box {
+    background-color: transparent;
+}
+
+.clipboard-editor-body {
+    width: 580px;
+    spacing: 12px;
+    background-color: transparent;
+}
+
+.clipboard-editor-title {
+    font-weight: bold;
+    font-size: 12pt;
+    color: #e0e2eb;
+}
+
+.clipboard-note-form-header {
+    spacing: 8px;
+    background-color: transparent;
+}
+
+.clipboard-note-form-icon {
+    color: #a7c8ff;
+    margin-right: 6px;
+}
+
+.clipboard-editor-scroll {
+    height: 320px;
+    border-radius: 8px;
+    background-color: #1d2026;
+    border: 1px solid #4c5463;
+}
+
+.clipboard-editor-scroll:focus-within {
+    border-color: #a7c8ff;
+    background-color: #22262e;
+}
+
+.clipboard-editor-scroll-content {
+    padding: 0;
+    min-height: 296px;
+}
+
+.clipboard-editor-entry-multiline,
+.clipboard-editor-entry-multiline:focus,
+.clipboard-editor-entry-multiline:hover {
+    font-family: 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
+    font-size: 10pt;
+    padding: 12px;
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    color: #e0e2eb;
+    caret-color: #a7c8ff;
+    selection-background-color: #a7c8ff;
+    selected-color: #003061;
+}
+
+.clipboard-editor-footer-meta {
+    spacing: 8px;
+    padding: 0 2px;
+    background-color: transparent;
+}
+
+.clipboard-editor-stats,
+.clipboard-editor-hint {
+    font-size: 8.5pt;
+    color: #a5acb9;
+}
+
+.clipboard-dialog-save-btn {
+    background-color: #a7c8ff;
+    color: #003061;
+    border-radius: 8px;
+    font-weight: bold;
+}
+
+.clipboard-folder-dropdown-btn {
+    background-color: #272a30;
+    border: 1px solid #4c5463;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 9pt;
+    font-weight: bold;
+    color: #e0e2eb;
+    transition-duration: 100ms;
+}
+
+.clipboard-folder-dropdown-btn:hover {
+    background-color: #32353b;
     color: #ffffff;
 }
 
+.clipboard-folder-dropdown-btn:checked {
+    background-color: #2f476b;
+    border-color: #a7c8ff;
+    color: #e0e2eb;
+}
+
+.clipboard-folder-dropdown-menu {
+    margin-top: 2px;
+    padding: 6px;
+    background-color: #22262e;
+    border: 1px solid #4c5463;
+    border-radius: 8px;
+    spacing: 2px;
+}
+
+.clipboard-folder-menu-item {
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: #d4d8e2;
+    font-size: 9.5pt;
+    text-align: left;
+}
+
+.clipboard-folder-menu-item:hover {
+    background-color: #32353b;
+    color: #ffffff;
+}
+
+.clipboard-folder-menu-item:checked {
+    background-color: #a7c8ff;
+    color: #003061;
+    font-weight: bold;
+}
+
 .clipboard-empty-label {
-    margin: 20px;
-    color: #888888;
+    margin: 24px 12px;
+    color: #a5acb9;
+    font-size: 10pt;
     text-align: center;
 }
 
 .clipboard-error-label {
-    color: #ff5555;
+    color: #ffb4ab;
     font-size: 9pt;
 }
 
 .clipboard-confirm-dialog {
-    background-color: #242424;
-    border-radius: 12px;
+    background-color: #191c22;
+    border-radius: 16px;
     padding: 20px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid #414752;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.clipboard-dialog-header-row {
+    spacing: 14px;
+}
+
+.clipboard-dialog-warning-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    background-color: #93000a;
+}
+
+.clipboard-dialog-warning-icon {
+    color: #ffdad6;
+}
+
+.clipboard-dialog-content {
+    spacing: 6px;
 }
 
 .clipboard-dialog-title {
     font-weight: bold;
     font-size: 12pt;
-    color: #ffffff;
+    color: #e0e2eb;
 }
 
 .clipboard-dialog-message {
-    font-size: 10.5pt;
-    color: #cccccc;
+    font-size: 10pt;
+    color: #c1c6d4;
+}
+
+.clipboard-dialog-cancel-btn {
+    background-color: #272a30;
+    color: #e0e2eb;
+    border: 1px solid #414752;
+    border-radius: 8px;
+    font-weight: bold;
 }
 
 .clipboard-dialog-delete-btn {
-    background-color: #c01c28;
-    color: #ffffff;
+    background-color: #93000a;
+    color: #ffdad6;
+    border-radius: 8px;
     font-weight: bold;
 }

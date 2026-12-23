@@ -34,6 +34,14 @@ export function normalizeAccelerator(str) {
     return ok ? Gtk.accelerator_name(keyval, mods) : null;
 }
 
+const MODIFIER_KEYS = new Set([
+    Gdk.KEY_Control_L, Gdk.KEY_Control_R,
+    Gdk.KEY_Alt_L, Gdk.KEY_Alt_R,
+    Gdk.KEY_Shift_L, Gdk.KEY_Shift_R,
+    Gdk.KEY_Super_L, Gdk.KEY_Super_R,
+    Gdk.KEY_Meta_L, Gdk.KEY_Meta_R,
+]);
+
 export default class ClipboardNotesPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
@@ -44,76 +52,69 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
             icon_name: 'preferences-other-symbolic',
         });
 
-        // --- Group 1: Display Language ---
-        const languageGroup = new Adw.PreferencesGroup({
-            title: i18n.t('prefs.group_language_title'),
-            description: i18n.t('prefs.group_language_desc'),
+        page.add(this._buildGeneralGroup(settings));
+        page.add(this._buildShortcutGroup(window, settings));
+        window.add(page);
+    }
+
+    _buildGeneralGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: i18n.t('prefs.group_general_title'),
         });
 
         const languageRow = new Adw.ComboRow({
             title: i18n.t('prefs.row_language_title'),
+            subtitle: i18n.t('prefs.row_language_subtitle'),
             model: Gtk.StringList.new([
                 i18n.t('prefs.lang_en'),
                 i18n.t('prefs.lang_es'),
             ]),
         });
-
-        const currentLang = settings.get_string('language');
-        languageRow.selected = currentLang === 'es' ? 1 : 0;
-
+        languageRow.selected = settings.get_string('language') === 'es' ? 1 : 0;
         languageRow.connect('notify::selected', () => {
             const selectedLang = languageRow.selected === 1 ? 'es' : 'en';
             settings.set_string('language', selectedLang);
             i18n.setLanguage(selectedLang);
         });
-
-        languageGroup.add(languageRow);
-        page.add(languageGroup);
-
-        // --- Group 2: History Retention Policy ---
-        const retentionGroup = new Adw.PreferencesGroup({
-            title: i18n.t('prefs.group_retention_title'),
-            description: i18n.t('prefs.group_retention_desc'),
-        });
+        group.add(languageRow);
 
         const retentionRow = new Adw.ComboRow({
             title: i18n.t('prefs.row_retention_title'),
+            subtitle: i18n.t('prefs.row_retention_subtitle'),
             model: Gtk.StringList.new([
                 i18n.t('prefs.retention_daily'),
                 i18n.t('prefs.retention_weekly'),
             ]),
         });
-
-        const currentRetention = settings.get_string('retention-period');
-        retentionRow.selected = currentRetention === 'weekly' ? 1 : 0;
-
+        retentionRow.selected = settings.get_string('retention-period') === 'weekly' ? 1 : 0;
         retentionRow.connect('notify::selected', () => {
             const selectedVal = retentionRow.selected === 1 ? 'weekly' : 'daily';
             settings.set_string('retention-period', selectedVal);
         });
+        group.add(retentionRow);
 
-        retentionGroup.add(retentionRow);
-        page.add(retentionGroup);
+        return group;
+    }
 
-        // --- Group 3: Keyboard Shortcuts ---
-        const shortcutGroup = new Adw.PreferencesGroup({
+    _buildShortcutGroup(window, settings) {
+        const group = new Adw.PreferencesGroup({
             title: i18n.t('prefs.group_shortcuts_title'),
             description: i18n.t('prefs.group_shortcuts_desc'),
         });
 
-        const shortcutActionRow = new Adw.ActionRow({
+        const actionRow = new Adw.ActionRow({
             title: i18n.t('prefs.row_toggle_shortcut_title'),
-            subtitle: i18n.t('prefs.row_toggle_shortcut_desc'),
-        });
-
-        const shortcutLabel = new Gtk.ShortcutLabel({
-            disabled_text: i18n.t('prefs.label_shortcut_none'),
-            valign: Gtk.Align.CENTER,
+            subtitle: i18n.t('prefs.row_toggle_shortcut_subtitle'),
         });
 
         const currentShortcuts = settings.get_strv('toggle-sidebar-shortcut');
         const initialShortcut = currentShortcuts.length > 0 ? currentShortcuts[0] : '';
-        shortcutLabel.accelerator = initialShortcut;
+
+        const shortcutLabel = new Gtk.ShortcutLabel({
+            disabled_text: i18n.t('prefs.label_shortcut_none'),
+            accelerator: initialShortcut,
+            valign: Gtk.Align.CENTER,
+        });
 
         const recordBtn = new Gtk.Button({
             label: i18n.t('prefs.btn_record_key'),
@@ -122,34 +123,35 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
         });
 
         const clearBtn = new Gtk.Button({
-            label: i18n.t('prefs.btn_clear'),
+            icon_name: 'edit-clear-symbolic',
+            tooltip_text: i18n.t('prefs.btn_clear'),
             valign: Gtk.Align.CENTER,
-            css_classes: ['destructive-action'],
+            css_classes: ['flat'],
         });
 
-        // Key recording controller attached to the preferences window
+        const manualEntryRow = new Adw.EntryRow({
+            title: i18n.t('prefs.row_manual_entry_hint'),
+            text: initialShortcut,
+            show_apply_button: true,
+        });
+
         let isRecording = false;
+        const resetRecordBtn = () => {
+            isRecording = false;
+            recordBtn.label = i18n.t('prefs.btn_record_key');
+            recordBtn.css_classes = ['suggested-action'];
+        };
+
         const keyController = new Gtk.EventControllerKey();
-
-        keyController.connect('key-pressed', (controller, keyval, keycode, state) => {
+        keyController.connect('key-pressed', (_controller, keyval, _keycode, state) => {
             if (!isRecording) return Gdk.EVENT_PROPAGATE;
-
             const mask = state & Gtk.accelerator_get_default_mod_mask();
 
             if (keyval === Gdk.KEY_Escape && mask === 0) {
-                isRecording = false;
-                recordBtn.label = i18n.t('prefs.btn_record_key');
-                recordBtn.css_classes = ['suggested-action'];
+                resetRecordBtn();
                 return Gdk.EVENT_STOP;
             }
-
-            if (keyval === Gdk.KEY_Control_L || keyval === Gdk.KEY_Control_R ||
-                keyval === Gdk.KEY_Alt_L || keyval === Gdk.KEY_Alt_R ||
-                keyval === Gdk.KEY_Shift_L || keyval === Gdk.KEY_Shift_R ||
-                keyval === Gdk.KEY_Super_L || keyval === Gdk.KEY_Super_R ||
-                keyval === Gdk.KEY_Meta_L || keyval === Gdk.KEY_Meta_R) {
-                return Gdk.EVENT_PROPAGATE;
-            }
+            if (MODIFIER_KEYS.has(keyval)) return Gdk.EVENT_PROPAGATE;
 
             const accelName = Gtk.accelerator_name(keyval, mask);
             if (accelName) {
@@ -157,20 +159,14 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
                 shortcutLabel.accelerator = accelName;
                 manualEntryRow.text = accelName;
             }
-
-            isRecording = false;
-            recordBtn.label = i18n.t('prefs.btn_record_key');
-            recordBtn.css_classes = ['suggested-action'];
+            resetRecordBtn();
             return Gdk.EVENT_STOP;
         });
-
         window.add_controller(keyController);
 
         recordBtn.connect('clicked', () => {
             if (isRecording) {
-                isRecording = false;
-                recordBtn.label = i18n.t('prefs.btn_record_key');
-                recordBtn.css_classes = ['suggested-action'];
+                resetRecordBtn();
             } else {
                 isRecording = true;
                 recordBtn.label = i18n.t('prefs.btn_recording');
@@ -182,23 +178,7 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
             settings.set_strv('toggle-sidebar-shortcut', []);
             shortcutLabel.accelerator = '';
             manualEntryRow.text = '';
-            if (isRecording) {
-                isRecording = false;
-                recordBtn.label = i18n.t('prefs.btn_record_key');
-                recordBtn.css_classes = ['suggested-action'];
-            }
-        });
-
-        shortcutActionRow.add_suffix(shortcutLabel);
-        shortcutActionRow.add_suffix(recordBtn);
-        shortcutActionRow.add_suffix(clearBtn);
-        shortcutGroup.add(shortcutActionRow);
-
-        // Advanced Manual Entry with auto-normalization
-        const manualEntryRow = new Adw.EntryRow({
-            title: i18n.t('prefs.row_manual_entry_title'),
-            text: initialShortcut,
-            show_apply_button: true,
+            if (isRecording) resetRecordBtn();
         });
 
         const applyManualShortcut = () => {
@@ -217,13 +197,14 @@ export default class ClipboardNotesPreferences extends ExtensionPreferences {
                 manualEntryRow.text = i18n.t('prefs.error_invalid_shortcut');
             }
         };
-
         manualEntryRow.connect('apply', applyManualShortcut);
         manualEntryRow.connect('entry-activated', applyManualShortcut);
 
-        shortcutGroup.add(manualEntryRow);
-        page.add(shortcutGroup);
-
-        window.add(page);
+        actionRow.add_suffix(shortcutLabel);
+        actionRow.add_suffix(recordBtn);
+        actionRow.add_suffix(clearBtn);
+        group.add(actionRow);
+        group.add(manualEntryRow);
+        return group;
     }
 }
