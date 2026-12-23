@@ -1,12 +1,13 @@
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import { i18n } from './i18n.js';
 
 /**
  * Native confirmation modal dialog for destructive deletion actions.
- * Integrated with i18n for dehardcoded button labels.
+ * Styled to match the layered dark palette with a symbolic warning badge.
  */
 export const ConfirmDialog = GObject.registerClass(
 class ConfirmDialog extends ModalDialog.ModalDialog {
@@ -23,34 +24,57 @@ class ConfirmDialog extends ModalDialog.ModalDialog {
 
         this._onConfirm = onConfirm;
 
-        const contentBox = new St.BoxLayout({
+        const headerRow = new St.BoxLayout({
+            style_class: 'clipboard-dialog-header-row',
+            vertical: false,
+            x_expand: true,
+        });
+
+        const badge = new St.Bin({
+            style_class: 'clipboard-dialog-warning-badge',
+            y_align: Clutter.ActorAlign.START,
+            child: new St.Icon({
+                icon_name: 'dialog-warning-symbolic',
+                style_class: 'clipboard-dialog-warning-icon',
+                icon_size: 20,
+            }),
+        });
+        headerRow.add_child(badge);
+
+        const textCol = new St.BoxLayout({
             style_class: 'clipboard-dialog-content',
             vertical: true,
             x_expand: true,
-            y_expand: true,
         });
 
         if (title) {
-            const titleLabel = new St.Label({
+            textCol.add_child(new St.Label({
                 text: title,
                 style_class: 'clipboard-dialog-title',
-            });
-            contentBox.add_child(titleLabel);
+            }));
         }
 
         if (message) {
             const messageLabel = new St.Label({
                 text: message,
                 style_class: 'clipboard-dialog-message',
+                x_expand: true,
             });
-            contentBox.add_child(messageLabel);
+            const clText = typeof messageLabel.get_clutter_text === 'function'
+                ? messageLabel.get_clutter_text()
+                : messageLabel.clutter_text;
+            if (clText) {
+                clText.line_wrap = true;
+                clText.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+            }
+            textCol.add_child(messageLabel);
         }
 
-        this.contentLayout.add_child(contentBox);
-
+        headerRow.add_child(textCol);
+        this.contentLayout.add_child(headerRow);
         this.setInitialKeyFocus(this);
 
-        this.addButton({
+        const cancelButton = this.addButton({
             label: cancelLabel || i18n.t('dialog.cancel'),
             action: () => {
                 this.close();
@@ -58,6 +82,9 @@ class ConfirmDialog extends ModalDialog.ModalDialog {
             },
             key: Clutter.KEY_Escape,
         });
+        if (cancelButton && typeof cancelButton.add_style_class_name === 'function') {
+            cancelButton.add_style_class_name('clipboard-dialog-cancel-btn');
+        }
 
         const deleteButton = this.addButton({
             label: confirmLabel || i18n.t('dialog.delete'),
@@ -69,7 +96,6 @@ class ConfirmDialog extends ModalDialog.ModalDialog {
                 this.destroy();
             },
         });
-
         if (deleteButton && typeof deleteButton.add_style_class_name === 'function') {
             deleteButton.add_style_class_name('clipboard-dialog-delete-btn');
         }
