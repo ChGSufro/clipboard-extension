@@ -1,190 +1,173 @@
-# Clipboard & Notes Sidebar (`clipboard-notes@local`)
+# Clipboard & Notes Sidebar
 
-![CI](https://img.shields.io/badge/CI-passing-brightgreen)
-![GNOME](https://img.shields.io/badge/GNOME-46-blue)
+![GNOME](https://img.shields.io/badge/GNOME-46%E2%80%9348-blue)
 ![Runtime](https://img.shields.io/badge/GJS-ESM-orange)
+![Tests](https://img.shields.io/badge/tests-38%2F38%20passing-brightgreen)
 ![Licencia](https://img.shields.io/badge/licencia-GPL--3.0-lightgrey)
 
-Extensión nativa para **GNOME Shell 46** (Ubuntu 24.04 LTS, sesión Wayland) desarrollada en GJS (ESM). Proporciona un panel lateral derecho vertical retráctil para gestionar el historial reciente del portapapeles en texto plano y una colección persistente de notas y comandos organizados en carpetas de un solo nivel.
+Extensión nativa para **GNOME Shell 46–48** (verificada en Ubuntu 24.04.5 LTS, sesión Wayland) desarrollada en GJS (ESM). Añade un panel lateral derecho retráctil para gestionar el historial reciente del portapapeles en texto plano y notas persistentes organizadas en carpetas de un solo nivel, con persistencia local atómica (`0700`/`0600`) y sin servicios externos.
 
 ---
 
 ## Tabla de Contenidos
 
-- [Características Principales](#características-principales)
-- [Arquitectura y Stack Tecnológico](#arquitectura-y-stack-tecnológico)
+- [Características](#características)
+- [Capturas de Pantalla](#capturas-de-pantalla)
 - [Requisitos Previos](#requisitos-previos)
-- [Inicio Rápido (Quick Start en 2 minutos)](#inicio-rápido-quick-start-en-2-minutos)
-- [Configuración y Ajustes GSettings](#configuración-y-ajustes-gsettings)
-- [Uso y Verificación](#uso-y-verificación)
+- [Instalación Rápida](#instalación-rápida)
+- [Configuración (GSettings)](#configuración-gsettings)
+- [Atajos de Teclado](#atajos-de-teclado)
 - [Estructura del Repositorio](#estructura-del-repositorio)
-- [Pruebas y Calidad de Código](#pruebas-y-calidad-de-código)
-- [Estado de Implementación (Living Architecture)](#estado-de-implementación-living-architecture)
-- [Documentación Extendida](#documentación-extendida)
+- [Pruebas y Validación](#pruebas-y-validación)
+- [Documentación](#documentación)
 - [Contribución y Licencia](#contribución-y-licencia)
 
 ---
 
-## Características Principales
+## Características
 
-- **Panel Lateral Retráctil:** Integración nativa en el escritorio de GNOME Shell mediante un indicador en la barra superior (`Main.panel.addToStatusArea`), anclado geométricamente al borde derecho del monitor activo (`Main.layoutManager.getWorkAreaForMonitor`) y atajo de teclado global configurable.
-- **Grabador Interactivo de Atajos:** Selector en preferencias Libadwaita con escucha interactiva de eventos de teclado (`Gtk.EventControllerKey`), compatibilidad total con teclas especiales y modificadores (`<Control>`, `<Alt>`, `<Super>`, `<Shift>`, Tab), botón de limpieza y normalizador heurístico automático.
-- **Búsqueda Reactiva en Tiempo Real:** Campo de búsqueda en cabecera con filtrado instantáneo para registros de historial y notas.
-- **Historial de Portapapeles:** Captura automática de texto plano UTF-8 (`Meta.Selection`), con filtro de seguridad (descarte de URIs/binarios), prevención determinista de bucles de auto-copia (`_ignoreNextChange`) y deduplicación con promoción al índice superior.
-- **Notas y Comandos Persistentes:** Almacenamiento local estructurado en carpetas de un solo nivel con operaciones CRUD completas (crear, listar, editar y copiar con un clic), incluyendo soporte de edición multilínea en Clutter.
-- **Soporte Dinámico para Bloques Multilínea:** Detección de texto multilínea y caracteres extensos con truncado inicial a 3 líneas y botón interactivo de alternancia (`▼`/`▲`) para expandir y colapsar bloques de texto completos bajo demanda.
-- **Feedback Visual Inmediato al Copiar:** Indicador de confirmación reactivo al copiar con un clic, combinando resplandor visual verde en la tarjeta (`.clipboard-card-copied`), etiqueta temporal de estado ("✓ Copied to clipboard!") y notificación nativa OSD en el centro de pantalla (`Main.osdWindowManager`).
-- **Borrado Seguro con Modal:** Eliminación individual o vaciado masivo protegido mediante diálogo modal nativo de confirmación (`ConfirmDialog`), registrado formalmente como GType con `GObject.registerClass` y destrucción explícita de recursos.
-- **Política de Retención Configurable:** Purga automática del historial (diaria: 24 horas, o semanal: 7 días), preservando indefinidamente las notas del usuario.
-- **Seguridad y Persistencia Atómica:** Archivos JSON en `$XDG_DATA_HOME/clipboard-notes@local/` con permisos octales estrictos `0600` para ficheros y `0700` para el directorio base.
+- **Panel lateral nativo:** `380px` anclado al borde derecho del monitor activo, con animación de entrada/salida, cierre al hacer clic fuera (backdrop reactivo) y cierre automático al abrir *Activities Overview*.
+- **Indicador en barra superior y atajo global:** Icono con contador de historial en tiempo real y atajo configurable (`toggle-sidebar-shortcut`, vacío por defecto para evitar colisiones).
+- **Historial de portapapeles:**
+  - Captura automática de texto plano UTF-8 (`Meta.Selection`), descartando imágenes, binarios y listas de archivos (`text/uri-list`).
+  - Bloqueo anti-bucle para evitar re-capturar copias hechas desde la propia extensión.
+  - Deduplicación exacta (`trim()`), alta manual (`Enter`), timestamps relativos, detección de comandos en bloque monoespaciado, expansión/colapso (`Más`/`Menos`), conversión directa a nota y feedback verde + OSD sin ocultar el contenido.
+  - Purga automática configurable: diaria (`24h`) o semanal (`7d`).
+- **Notas persistentes y carpetas:** Sin caducidad, organizadas en carpetas de un solo nivel con selector desplegable (`Todas`, `Sin carpeta` o carpeta específica), creación inline, borrado contextual (`orphan`), detección de duplicados por carpeta y estilo diferenciado para comandos y encabezados Markdown.
+- **Editor emergente modal (`NoteEditorDialog`):** Ventana modal de `620px` para crear/editar notas y editar clips del historial con scroll vertical independiente, auto-scroll al cursor y contador en vivo de líneas y caracteres.
+- **Confirmación de borrado (`ConfirmDialog`):** Diálogo modal nativo para eliminar clips, notas, carpetas o vaciar el historial.
+- **Internacionalización (`en` / `es`) y preferencias GTK4/Libadwaita:** Cambio de idioma reactivo sin reiniciar GNOME Shell y ventana de preferencias para idioma, retención y grabador interactivo de atajos.
+- **Privacidad local:** Datos guardados en `$XDG_DATA_HOME/clipboard-notes@local/` (`history.json` y `notes.json`) con escritura atómica y permisos POSIX `0700`/`0600`.
 
 ---
 
-## Arquitectura y Stack Tecnológico
+## Capturas de Pantalla
 
-- **Lenguaje / Runtime:** GJS (GNOME JavaScript) con estándar obligatorio ESM (`import` / `export`).
-- **UI Toolkit:** `St` (Shell Toolkit), `Clutter` y widgets nativos de GNOME Shell.
-- **Ventana de Preferencias:** Libadwaita (`Adw`) y `Gtk4` desacoplada del proceso principal de GNOME Shell.
-- **Persistencia de Datos:** Archivos JSON independientes (`history.json` y `notes.json`) con escritura atómica vía `GLib.file_set_contents`.
-- **Configuración de Sistema:** Esquemas compilados GSettings (`org.gnome.shell.extensions.clipboard-notes`).
+| Historial | Notas y carpetas |
+| :---: | :---: |
+| ![Panel lateral — Historial](docs/images/history-panel.png) | ![Panel lateral — Notas y carpetas](docs/images/notes-panel.png) |
 
-> Para la descripción arquitectónica completa y modelos de componentes, consulta [docs/arquitectura.md](file:///home/chrisg/Antigravity/clipboard-extension/docs/arquitectura.md).
+### Editor emergente de notas y clips
+
+![Editor emergente modal](docs/images/note-editor-dialog.png)
 
 ---
 
 ## Requisitos Previos
 
-Asegúrate de contar con las siguientes herramientas instaladas en tu sistema:
-
-- **Sistema Operativo:** Ubuntu 24.04 LTS (o distribución Linux con soporte para sesión Wayland).
-- **Entorno de Escritorio:** GNOME Shell `>= 46.0`.
-- **Runtime:** `gjs` (GNOME JavaScript).
-- **Herramientas de Compilación:** `glib-compile-schemas` (paquete `libglib2.0-bin`).
-- **Librerías de Preferencias:** `libadwaita-1` y `gtk4`.
+- **Entorno:** Ubuntu 24.04 LTS o distribución Linux con **GNOME Shell `46`, `47` o `48`**.
+- **Herramientas:** `gjs`, `glib-compile-schemas` (`libglib2.0-bin`), `libadwaita-1` y `gtk4`.
+- **Opcional (validación sintáctica):** `node`.
 
 ---
 
-## Inicio Rápido (Quick Start en 2 minutos)
-
-Sigue estos pasos para compilar, probar e instalar la extensión en tu entorno local:
+## Instalación Rápida
 
 ```bash
-# 1. Compilar los esquemas GSettings locales
-glib-compile-schemas schemas/
+# 1. Clonar y compilar esquemas GSettings
+git clone https://github.com/ChGSufro/clipboard-extension.git
+cd clipboard-extension
+glib-compile-schemas --strict schemas/
 
-# 2. Ejecutar las suites de pruebas deterministas (Headless)
-gjs -m tests/test_storage.js
-gjs -m tests/test_sidebar_logic.js
-
-# 3. Empaquetar e instalar formalmente la extensión (sin enlaces simbólicos)
-gnome-extensions pack --extra-source=src --schema=schemas/org.gnome.shell.extensions.clipboard-notes.gschema.xml --force -o /tmp .
+# 2. Empaquetar e instalar la extensión
+gnome-extensions pack --extra-source=src \
+  --schema=schemas/org.gnome.shell.extensions.clipboard-notes.gschema.xml \
+  --force -o /tmp .
 gnome-extensions install -f /tmp/clipboard-notes@local.shell-extension.zip
+rm -f /tmp/clipboard-notes@local.shell-extension.zip
 
-# 4. En Wayland, cerrar sesión e iniciar nuevamente para registrar la extensión en el compositor
-# 5. Habilitar la extensión
+# 3. En Wayland, cerrar sesión e iniciar nuevamente para recargar GNOME Shell
+# 4. Habilitar y abrir preferencias si lo deseas
 gnome-extensions enable clipboard-notes@local
-```
-
----
-
-## Configuración y Ajustes GSettings
-
-El esquema `org.gnome.shell.extensions.clipboard-notes` expone los siguientes parámetros:
-
-| Clave | Tipo | Valor por Defecto | Valores Permitidos | Descripción |
-| :--- | :---: | :---: | :---: | :--- |
-| `retention-period` | string | `'daily'` | `'daily'`, `'weekly'` | Política de purga automática del historial (24h o 7d). |
-| `toggle-sidebar-shortcut` | array of strings (`as`) | `[]` | Lista de atajos (ej. `['<Super>v']`) | Combinación de teclas para alternar la visibilidad del panel lateral. |
-
----
-
-## Uso y Verificación
-
-Comprueba el estado de la extensión y sus esquemas instalados:
-
-```bash
-# Verificar información de la extensión
-gnome-extensions info clipboard-notes@local
-
-# Abrir ventana de preferencias gráficas
 gnome-extensions prefs clipboard-notes@local
 ```
+
+---
+
+## Configuración (GSettings)
+
+Esquema: `org.gnome.shell.extensions.clipboard-notes`
+
+| Clave | Tipo | Default | Valores | Descripción |
+| :--- | :---: | :---: | :---: | :--- |
+| `retention-period` | `s` | `'daily'` | `'daily'`, `'weekly'` | Retención del historial antes de purga (`24h` o `7d`). |
+| `toggle-sidebar-shortcut` | `as` | `[]` | Ej.: `['<Super>v']` | Atajo global para alternar el panel lateral. |
+| `language` | `s` | `'en'` | `'en'`, `'es'` | Idioma de la interfaz actualizado en vivo. |
+
+---
+
+## Atajos de Teclado
+
+| Contexto | Atajo / Acción | Acción |
+| :--- | :--- | :--- |
+| Global | Atajo configurado o icono en barra superior | Abre / cierra el panel |
+| Panel abierto | Clic fuera o abrir *Activities Overview* | Cierra el panel |
+| Panel abierto | `Esc` | Cierra formulario/desplegable → limpia búsqueda → cierra panel |
+| Panel abierto | `Ctrl+F` o `/` (fuera de inputs) | Enfoca el buscador |
+| Alta manual / Nueva carpeta | `Enter` | Agrega el clip / crea la carpeta |
+| Editor modal | `Tab` | Salta del título al contenido |
+| Editor modal | `Ctrl+Enter` | Guarda cambios |
+| Editor modal | `Esc` | Cancela y cierra el modal |
 
 ---
 
 ## Estructura del Repositorio
 
 ```text
-clipboard-notes@local/
-├── metadata.json                 # Metadatos, UUID y versiones soportadas de GNOME Shell
-├── extension.js                  # Punto de entrada y ciclo de vida de la extensión (enable/disable)
-├── prefs.js                      # Configuración gráfica con Libadwaita (preferencias)
-├── stylesheet.css                # Estilos del panel lateral, tarjetas, modales y buscador
+clipboard-extension/
+├── metadata.json                     # UUID, nombre, shell-version y settings-schema
+├── extension.js                      # Ciclo de vida enable()/disable(), indicador y keybindings
+├── prefs.js                          # Preferencias GTK4 / Libadwaita
+├── stylesheet.css                    # Estilos nativos para GNOME Shell St
 ├── schemas/
 │   └── org.gnome.shell.extensions.clipboard-notes.gschema.xml
 ├── src/
-│   ├── clipboardMonitor.js       # Captura de Meta.Selection, filtro UTF-8 y bloqueo anti-bucle
-│   ├── storageManager.js         # Persistencia atómica JSON, permisos 0600 y motor de purga
-│   ├── sidebarPanel.js           # Contenedor lateral derecho, pestañas, búsqueda y CRUD
-│   └── confirmDialog.js          # Modal nativo de confirmación para borrado seguro
-├── tests/
-│   ├── test_storage.js           # Suite de pruebas headless de persistencia y permisos (10 escenarios)
-│   └── test_sidebar_logic.js     # Suite de pruebas headless de lógica de UI, filtros y atajos (7 escenarios)
+│   ├── clipboardMonitor.js           # Listener Meta.Selection, filtro MIME y anti-bucle
+│   ├── storageManager.js             # Persistencia atómica JSON (0700/0600) y purga
+│   ├── sidebarPanel.js               # Panel lateral, backdrop, animación y navegación
+│   ├── historyView.js                # Vista de Historial
+│   ├── notesView.js                  # Vista de Notas y selector desplegable de carpetas
+│   ├── noteEditorDialog.js           # Editor modal para notas y clips del historial
+│   ├── confirmDialog.js              # Diálogo modal de confirmación de borrado
+│   ├── uiHelpers.js                  # Helpers reutilizables de widgets St
+│   ├── i18n.js                       # Diccionarios en/es reactivos
+│   └── utils.js                      # Funciones puras desacopladas de UI
+├── tests/                            # 6 suites headless en GJS (38 tests)
 ├── docs/
-│   ├── arquitectura.md           # Especificación arquitectónica y modelos de persistencia
-│   └── flujo-trabajo.md          # Protocolo de ramas y control de versiones
-├── CONTRIBUTING.md               # Guía de contribución, ramas y estándares de commit
-└── README.md                     # Puerta de entrada principal del repositorio
+│   ├── arquitectura.md               # Diagrama, módulos, principios y modelos JSON
+│   ├── images/                       # Capturas de pantalla para el README
+│   └── adr/
+│       └── 0001-arquitectura-ui-nativa-y-editor-modal.md
+├── CONTRIBUTING.md                   # Guía de contribución, ramas y commits
+└── README.md
 ```
 
 ---
 
-## Pruebas y Calidad de Código
-
-Ejecuta los comandos deterministas de validación estática y pruebas sin requerir interfaz gráfica:
+## Pruebas y Validación
 
 ```bash
-# 1. Ejecutar suite de pruebas de persistencia y modelos de datos (10 escenarios)
-gjs -m tests/test_storage.js
-
-# 2. Ejecutar suite de pruebas de lógica de UI, filtros, tipos MIME y atajos (7 escenarios)
-gjs -m tests/test_sidebar_logic.js
-
-# 3. Comprobar sintaxis de esquemas GSettings
 glib-compile-schemas --strict schemas/
-
-# 4. Comprobar sintaxis de todos los módulos JavaScript
-find . -name "*.js" -not -path "*/.*" -exec node -c {} +
+for f in extension.js prefs.js src/*.js tests/*.js; do
+  node --input-type=module --check < "$f"
+done
+for f in tests/test_*.js; do gjs -m "$f"; done
 ```
 
----
-
-## Estado de Implementación (Living Architecture)
-
-| Componente | Archivo | Estado Actual | Evidencia de Verificación |
-| :--- | :--- | :--- | :--- |
-| **Motor de Almacenamiento** | [src/storageManager.js](file:///home/chrisg/Antigravity/clipboard-extension/src/storageManager.js) | Implementado y Certificado | 10/10 pruebas headless superadas (`0700`/`0600`, purga, deduplicación e integridad referencial). |
-| **Suite de Almacenamiento** | [tests/test_storage.js](file:///home/chrisg/Antigravity/clipboard-extension/tests/test_storage.js) | Implementado y Operativo | Salida determinista con código `0` en GJS ESM (145 ms). |
-| **Suite de Lógica de UI** | [tests/test_sidebar_logic.js](file:///home/chrisg/Antigravity/clipboard-extension/tests/test_sidebar_logic.js) | Implementado y Operativo | Salida determinista con código `0` en GJS ESM (3 ms, 7/7 pruebas, incluyendo normalización de aceleradores). |
-| **Monitor de Portapapeles** | [src/clipboardMonitor.js](file:///home/chrisg/Antigravity/clipboard-extension/src/clipboardMonitor.js) | Implementado y Certificado | Conexión con `Meta.Selection`, filtro UTF-8 estricto y prevención de bucle anti-captura. |
-| **Panel Lateral Derecho** | [src/sidebarPanel.js](file:///home/chrisg/Antigravity/clipboard-extension/src/sidebarPanel.js) | Implementado y Certificado | Anclaje dinámico Wayland, búsqueda reactiva, feedback visual de copia (OSD + CSS), expander multilínea y CRUD. |
-| **Modal de Confirmación** | [src/confirmDialog.js](file:///home/chrisg/Antigravity/clipboard-extension/src/confirmDialog.js) | Implementado y Certificado | Diálogo modal nativo derivado de `ModalDialog` con registro GType (`GObject.registerClass`) y destrucción explícita. |
-| **Punto de Entrada / Ciclo de Vida** | [extension.js](file:///home/chrisg/Antigravity/clipboard-extension/extension.js) | Implementado y Certificado | Importaciones explícitas de `Meta`/`Shell`, gestión limpia en `enable()` / `disable()`. |
-| **Ventana de Preferencias** | [prefs.js](file:///home/chrisg/Antigravity/clipboard-extension/prefs.js) | Implementado y Certificado | Configuración Libadwaita con grabador interactivo `EventControllerKey` para teclas especiales/modificadores y retención. |
-| **Esquemas GSettings** | [schemas/...gschema.xml](file:///home/chrisg/Antigravity/clipboard-extension/schemas/org.gnome.shell.extensions.clipboard-notes.gschema.xml) | Implementado y Validado | Compilación estricta sin advertencias (`glib-compile-schemas --strict`). |
-| **Metadatos y Estilos** | [metadata.json](file:///home/chrisg/Antigravity/clipboard-extension/metadata.json), [stylesheet.css](file:///home/chrisg/Antigravity/clipboard-extension/stylesheet.css) | Implementado y Certificado | Estilos adaptados para GNOME Shell 46 (panel 380px, búsqueda, chips y tarjetas multilínea). |
+Resultado actual: **6/6 suites, 38/38 pruebas pasando**.
 
 ---
 
-## Documentación Extendida
+## Documentación
 
-- **Arquitectura y Modelos de Persistencia:** [docs/arquitectura.md](file:///home/chrisg/Antigravity/clipboard-extension/docs/arquitectura.md)
-- **Protocolo de Flujo de Trabajo en Git:** [docs/flujo-trabajo.md](file:///home/chrisg/Antigravity/clipboard-extension/docs/flujo-trabajo.md)
-- **Guía de Contribución y Commits:** [CONTRIBUTING.md](file:///home/chrisg/Antigravity/clipboard-extension/CONTRIBUTING.md)
+- [Arquitectura del Sistema](docs/arquitectura.md) — Diagrama de componentes, responsabilidades, principios de diseño, NFR y esquemas JSON.
+- [ADR-0001 — UI Nativa, Vistas Desacopladas y Editor Modal](docs/adr/0001-arquitectura-ui-nativa-y-editor-modal.md) — Decisiones del rediseño visual y solución al repintado en scroll.
+- [Guía de Contribución](CONTRIBUTING.md) — Ramas, commits convencionales, estándares y reglas para PRs.
 
 ---
 
 ## Contribución y Licencia
 
-- Consulta [CONTRIBUTING.md](file:///home/chrisg/Antigravity/clipboard-extension/CONTRIBUTING.md) para conocer las convenciones de ramas efímeras, commits atómicos en español y compuertas de integración en `develop`.
-- Distribuido bajo la licencia [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html).
+Revisa [CONTRIBUTING.md](CONTRIBUTING.md) antes de abrir un Pull Request hacia `develop`.
+
+Licencia: [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html).

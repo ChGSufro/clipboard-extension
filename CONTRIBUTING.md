@@ -1,121 +1,103 @@
-# Guía de Contribución: Clipboard & Notes Sidebar (`clipboard-notes@local`)
+# Guía de Contribución — Clipboard & Notes Sidebar
 
-Esta guía establece los estándares técnicos, convenciones y flujos de trabajo acordados para colaborar en el desarrollo de la extensión **Clipboard & Notes Sidebar** para GNOME Shell 46.
+Gracias por tu interés en contribuir a **Clipboard & Notes Sidebar** (`clipboard-notes@local`), una extensión nativa para GNOME Shell 46–48.
 
 ---
 
 ## Contenido
 
-- [1. Gestión de Requerimientos e Issues](#1-gestión-de-requerimientos-e-issues)
-- [2. Configuración del Entorno Local](#2-configuración-del-entorno-local)
-- [3. Estándares Transversales de Codificación](#3-estándares-transversales-de-codificación)
-- [4. Nomenclatura de Ramas y Trabajo Colaborativo](#4-nomenclatura-de-ramas-y-trabajo-colaborativo)
+- [1. Reporte de Errores y Propuestas](#1-reporte-de-errores-y-propuestas)
+- [2. Entorno Local](#2-entorno-local)
+- [3. Estándares de Código](#3-estándares-de-código)
+- [4. Flujo de Ramas](#4-flujo-de-ramas)
 - [5. Commits Convencionales](#5-commits-convencionales)
-- [6. Pruebas y Documentación](#6-pruebas-y-documentación)
-- [7. Reglas de Integración (Pull Requests)](#7-reglas-de-integración-pull-requests)
+- [6. Pruebas y Verificación](#6-pruebas-y-verificación)
+- [7. Reglas para Pull Requests](#7-reglas-para-pull-requests)
 
 ---
 
-## 1. Gestión de Requerimientos e Issues
+## 1. Reporte de Errores y Propuestas
 
-Antes de iniciar cualquier desarrollo, verifica la especificación técnica en [.agents/SPEC.md](file:///home/chrisg/Antigravity/clipboard-extension/.agents/SPEC.md) o el requerimiento asociado para evitar desviaciones y asegurar trazabilidad exacta (Zero-Drift).
-
-- **Idioma:** Documentación y especificaciones redactadas en **español**.
-- **Reporte de Errores:** Debe incluir pasos exactos de reproducción, comportamiento esperado vs. obtenido, logs relevantes (`journalctl /usr/bin/gnome-shell`) y versión de GNOME Shell.
-- **Nuevas Funcionalidades:** Debe describir el problema de usuario, criterios de aceptación verificables y fronteras de Anti-Scope antes de comenzar la implementación.
+- **Idioma:** Issues, PRs y documentación en **español**.
+- **Errores (bugs):** Incluye pasos para reproducir, comportamiento esperado vs. observado, versión de GNOME Shell, sesión (Wayland o X11) y logs relevantes (`journalctl /usr/bin/gnome-shell`).
+- **Nuevas funcionalidades:** Describe el problema de usuario, el alcance propuesto y criterios de aceptación claros antes de abrir un PR grande.
 
 ---
 
-## 2. Configuración del Entorno Local
+## 2. Entorno Local
 
-1. **Clonar repositorio y preparar entorno:**
-   ```bash
-   git clone <url-del-repositorio>
-   cd clipboard-extension
-   ```
-2. **Compilar esquemas GSettings locales:**
-   ```bash
-   glib-compile-schemas schemas/
-   ```
-3. **Verificar el estado base mediante la suite de pruebas:**
-   Ejecuta la suite determinista para confirmar que la capa de persistencia opera con código de salida 0:
-   ```bash
-   gjs -m tests/test_storage.js
-   ```
-
----
-
-## 3. Estándares Transversales de Codificación
-
-### 3.1 Idioma
-- **Código fuente:** En **inglés** (archivos, módulos, funciones, variables, clases, métodos y nombres de tests).
-- **Documentación y comentarios:** En **español**. Los comentarios deben aportar contexto sobre decisiones de arquitectura o restricciones de GNOME Shell (ej. Wayland vs X11); se prohíbe comentar obviedades.
-
-### 3.2 Calidad y Formato
-- **Validación sintáctica:**
-  ```bash
-  find . -name "*.js" -not -path "*/.*" -exec node -c {} +
-  ```
-- **Diseño modular:** Funciones atómicas (SRP), preferentemente menores a 50 líneas y baja complejidad ciclomática.
-- **Seguridad POSIX:** Toda manipulación de ficheros en `$XDG_DATA_HOME` debe forzar permisos `0700` para carpetas y `0600` para archivos JSON.
-
----
-
-## 4. Nomenclatura de Ramas y Trabajo Colaborativo
-
-El proyecto utiliza un flujo adaptado con ramas principales protegidas y ramas efímeras de trabajo:
-
-### 4.1 Ramas Principales
-- `main`: Rama de producción estable. Prohibido realizar commits directos tras la semilla inicial (bloqueado por hook `pre-commit`).
-- `develop`: Rama base activa para integración continua de funcionalidades y pruebas consolidadas.
-
-### 4.2 Ramas Efímeras de Trabajo
-Toda modificación debe nacer a partir de `develop`:
-```text
-<tipo>/<descripcion-corta>
+```bash
+git clone https://github.com/ChGSufro/clipboard-extension.git
+cd clipboard-extension
+glib-compile-schemas --strict schemas/
+for f in tests/test_*.js; do gjs -m "$f"; done
 ```
-*(Ejemplos: `feat/clipboard-monitor`, `feat/sidebar-ui`, `fix/internal-copy-loop`, `chore/schemas-update`).*
 
-- **Tipos de ramas:** `feat/`, `fix/`, `refactor/`, `test/`, `docs/`, `chore/`.
+---
 
-> **Aislamiento en Git Worktrees:** Para tareas agénticas o desarrollo aislado sin alterar la rama activa del usuario:
-> ```bash
-> git worktree add .agents/worktrees/<slug-rama> -b <tipo>/<slug-rama>
-> ```
-> El directorio `.agents/worktrees/` se encuentra estrictamente excluido en `.gitignore`. Al concluir y validar, el worktree se desmantela con `git worktree remove`.
+## 3. Estándares de Código
+
+- **Idioma:** Código fuente en **inglés** (archivos, funciones, clases, variables y tests). Documentación y comentarios técnicos en **español** (evitando comentarios obvios).
+- **Separación de toolkits:** No importes GTK ni Libadwaita fuera de `prefs.js`. Mantén la lógica pura y la persistencia desacopladas de `St`/`Clutter` para que sigan siendo ejecutables con `gjs -m`.
+- **Modularidad:** Funciones cortas y cohesivas (idealmente `<= 50` líneas) y archivos JS `<= 400` líneas.
+- **Seguridad POSIX:** Todo acceso a archivos en `$XDG_DATA_HOME` debe preservar permisos `0700` para el directorio y `0600` para los archivos JSON.
+- **CSS de GNOME Shell (`St`):** No uses propiedades no soportadas por `St` (`display: grid`, variables CSS `var()`, `backdrop-filter`, `line-clamp`).
+
+---
+
+## 4. Flujo de Ramas
+
+- `main`: Rama estable para versiones publicadas.
+- `develop`: Rama de integración para cambios en curso.
+- **Ramas de trabajo:** Crea una rama corta desde `develop` con el formato `<tipo>/<descripcion-corta>` (tipos: `feat/`, `fix/`, `refactor/`, `test/`, `docs/`, `chore/`).
+
+```bash
+git checkout develop
+git pull origin develop
+git checkout -b feat/mi-cambio
+```
 
 ---
 
 ## 5. Commits Convencionales
 
-Se establece el estándar [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) en texto plano sobrio:
+El proyecto usa [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) en texto plano (sin emojis ni shortcodes):
 
 ```text
 <tipo>(<alcance-opcional>): <descripción concisa en español>
 
-[Cuerpo explicativo opcional detallando el motivo y contexto técnico]
+- <Cambio técnico realizado>
+- <Motivo o caso borde resuelto>
 ```
 
-- **Tipos autorizados:** `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`, `build`, `ci`.
-- **Sobriedad Técnica:** Queda estrictamente prohibido el uso de emojis o shortcodes decorativos (`:sparkles:`, `:bug:`, etc.) en mensajes de commit o descripciones técnicas.
+Tipos permitidos: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`, `build`, `ci`.
 
 ---
 
-## 6. Pruebas y Documentación
+## 6. Pruebas y Verificación
 
-- **Pruebas deterministas:** Toda nueva funcionalidad de almacenamiento o modelo debe contar con cobertura en `tests/test_storage.js` u otros arneses headless.
-- **Anti-False Green:** Prohibido silenciar excepciones en bloques `catch` devolviendo mocks o fixtures fijas en código de producción.
-- **Actualización documental:** Si un cambio altera la estructura de archivos, esquemas GSettings o contratos de persistencia, se debe actualizar obligatoriamente el [README.md](file:///home/chrisg/Antigravity/clipboard-extension/README.md) y [docs/arquitectura.md](file:///home/chrisg/Antigravity/clipboard-extension/docs/arquitectura.md).
+Antes de abrir un PR ejecuta:
+
+```bash
+# Validar esquemas GSettings
+glib-compile-schemas --strict schemas/
+
+# Validar sintaxis ESM
+for f in extension.js prefs.js src/*.js tests/*.js; do
+  node --input-type=module --check < "$f"
+done
+
+# Ejecutar las 6 suites de pruebas headless (38 tests)
+for f in tests/test_*.js; do
+  gjs -m "$f"
+done
+```
 
 ---
 
-## 7. Reglas de Integración (Pull Requests)
+## 7. Reglas para Pull Requests
 
-Toda integración se realiza hacia la rama base `develop`.
-
-- **Criterio Estricto de Integración:** Una rama de trabajo solo se fusiona en `develop` cuando:
-  1. Su propósito técnico está 100% completado.
-  2. La suite de pruebas headless ejecuta con código de salida `0` (`gjs -m tests/test_storage.js`).
-  3. Los esquemas compilan limpiamente (`glib-compile-schemas --strict schemas/`).
-  4. El árbol de trabajo está libre de archivos temporales o residuos en `.agents/`.
-- **Formato:** Títulos y cuerpos de PRs deben redactarse en texto plano formal sin emojis.
+1. Apunta el PR hacia `develop`.
+2. Mantén los cambios acotados al propósito del PR y con commits atómicos.
+3. Incluye evidencia de las pruebas ejecutadas y actualiza [README.md](README.md) o [docs/arquitectura.md](docs/arquitectura.md) si cambian contratos, estructura o claves GSettings.
+4. En Wayland, verifica visualmente la extensión reinstalada tras cerrar e iniciar sesión.
