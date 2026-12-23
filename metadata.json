@@ -3,8 +3,9 @@
   "name": "Clipboard and Notes Sidebar",
   "description": "Native GNOME Shell clipboard history and persistent notes sidebar",
   "shell-version": [
-    "46"
+    "46",
+    "47",
+    "48"
   ],
-  "settings-schema": "org.gnome.shell.extensions.clipboard-notes",
-  "url": "https://github.com/local/clipboard-notes"
+  "settings-schema": "org.gnome.shell.extensions.clipboard-notes"
 }

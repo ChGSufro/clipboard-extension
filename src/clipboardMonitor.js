@@ -42,8 +42,9 @@ export function isAcceptableMimeType(mimetypes) {
  * Includes loop-prevention flag to avoid self-capturing internal copies.
  */
 export class ClipboardMonitor {
-    constructor({ storageManager }) {
+    constructor({ storageManager, onItemCaptured = null }) {
         this._storageManager = storageManager;
+        this._onItemCaptured = onItemCaptured;
         this._selection = global.display ? global.display.get_selection() : null;
         this._ownerChangedId = 0;
         this._ignoreNextChange = false;
@@ -99,7 +100,10 @@ export class ClipboardMonitor {
             }
 
             if (this._storageManager) {
-                this._storageManager.addHistoryItem(text.trim());
+                const saved = this._storageManager.addHistoryItem(text.trim());
+                if (saved && typeof this._onItemCaptured === 'function') {
+                    this._onItemCaptured(saved);
+                }
             }
         });
     }
